@@ -61,46 +61,43 @@ jobs:
                   WebSettings webSettings = webView.getSettings();
                   webSettings.setJavaScriptEnabled(true);
                   webSettings.setDomStorageEnabled(true);
-                  webSettings.setLoadWithOverviewMode(true);
-                  webSettings.setUseWideViewPort(true);
                   
+                  // Отключаем зум и подгоняем под экран
+                  webSettings.setLoadWithOverviewMode(false);
+                  webSettings.setUseWideViewPort(false);
+                  webSettings.setSupportZoom(false);
+                  webSettings.setBuiltInZoomControls(false);
+                  
+                  // Заставляем WebView не жрать дефолтные стили
+                  webView.setInitialScale(1);
+
                   String html = "<!DOCTYPE html><html lang='ru'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
-                          + "* { box-sizing: border-box; }"
-                          + "body { background-color: #0E0F12; color: #F5F7FA; font-family: sans-serif; margin: 0; padding: 15px; padding-bottom: 50px; }"
-                          + "h2 { color: #64B5F6; margin-bottom: 15px; font-size: 22px; }"
-                          + ".card { background: #17191E; padding: 15px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #2C313C; display: flex; flex-direction: column; }"
-                          + "input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 12px; border-radius: 5px; width: 100%; margin-bottom: 10px; font-size: 16px; outline: none; }"
-                          + "input:focus { border-color: #64B5F6; }"
-                          + "button { background: #64B5F6; color: #000; border: none; padding: 14px; border-radius: 5px; width: 100%; font-weight: bold; font-size: 16px; margin-top: 5px; margin-bottom: 20px; }"
-                          + ".tabs { display: flex; margin-bottom: 20px; gap: 10px; }"
-                          + ".tab { flex: 1; text-align: center; padding: 12px; background: #20242C; border-radius: 8px; font-weight: bold; color: #A8B0BC; cursor: pointer; }"
+                          + "* { box-sizing: border-box; margin: 0; padding: 0; }"
+                          + "body { background-color: #0E0F12; color: #F5F7FA; font-family: sans-serif; padding: 15px; padding-bottom: 50px; width: 100%; }"
+                          + "h2 { color: #64B5F6; margin-bottom: 15px; font-size: 20px; }"
+                          + ".card { background: #17191E; padding: 12px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #2C313C; display: flex; flex-direction: column; }"
+                          + "input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 10px; border-radius: 5px; width: 100%; margin-bottom: 8px; font-size: 14px; }"
+                          + "button { background: #64B5F6; color: #000; border: none; padding: 12px; border-radius: 5px; width: 100%; font-weight: bold; font-size: 14px; margin-top: 5px; }"
+                          + ".tabs { display: flex; margin-bottom: 15px; gap: 10px; }"
+                          + ".tab { flex: 1; text-align: center; padding: 10px; background: #20242C; border-radius: 8px; font-weight: bold; color: #A8B0BC; font-size: 14px; }"
                           + ".tab.active { background: #64B5F6; color: #000; }"
                           + ".hidden { display: none; }"
                           + "</style></head><body>"
                           + "<div class='tabs'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
                           + "<div id='schedule'><h2>Расписание и Звонки</h2><div id='lessons-container'></div>"
-                          + "<button onclick='saveSchedule()' style='margin-top: 10px;'>Сохранить расписание</button></div>"
+                          + "<button onclick='saveSchedule()'>Сохранить расписание</button></div>"
                           + "<div id='homework' class='hidden'><h2>Домашка и Оценки</h2>"
-                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет (например: Математика)'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Сохранить</button></div>"
+                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Сохранить</button></div>"
                           + "<div id='hw-list'></div></div>"
                           + "<script>"
                           + "function showTab(tabId, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); document.getElementById('schedule').classList.add('hidden'); document.getElementById('homework').classList.add('hidden'); document.getElementById(tabId).classList.remove('hidden'); }"
-                          
-                          // --- ИНИЦИАЛИЗАЦИЯ РАСПИСАНИЯ ---
                           + "let schedule = JSON.parse(localStorage.getItem('schedule')) || [];"
                           + "if(schedule.length === 0) { for(let i=0; i<10; i++) { schedule.push({start: '', end: '', subject: ''}); } }"
-                          
-                          // --- ОТРИСОВКА РАСПИСАНИЯ ---
-                          + "function renderSchedule() { const container = document.getElementById('lessons-container'); container.innerHTML = ''; schedule.forEach((lesson, index) => { container.innerHTML += `<div class='card'><div style='margin-bottom: 10px; color: #90CAF9; font-weight: bold;'>Урок ${index + 1}</div><input type='text' id='start-${index}' placeholder='Начало (ЧЧ:ММ)' value='${lesson.start}'><input type='text' id='end-${index}' placeholder='Конец (ЧЧ:ММ)' value='${lesson.end}'><input type='text' id='subject-${index}' placeholder='Предмет' value='${lesson.subject}'></div>`; }); }"
-                          
-                          // --- СОХРАНЕНИЕ РАСПИСАНИЯ ---
-                          + "function saveSchedule() { for(let i=0; i<10; i++) { schedule[i].start = document.getElementById('start-' + i).value; schedule[i].end = document.getElementById('end-' + i).value; schedule[i].subject = document.getElementById('subject-' + i).value; } localStorage.setItem('schedule', JSON.stringify(schedule)); alert('Расписание сохранено, бля!'); }"
-                          
-                          // --- ДОМАШКА ---
+                          + "function renderSchedule() { const container = document.getElementById('lessons-container'); container.innerHTML = ''; schedule.forEach((lesson, index) => { container.innerHTML += `<div class='card'><div style='margin-bottom: 5px; color: #90CAF9; font-weight: bold; font-size: 12px;'>Урок ${index + 1}</div><input type='text' id='start-${index}' placeholder='Начало (ЧЧ:ММ)' value='${lesson.start}'><input type='text' id='end-${index}' placeholder='Конец (ЧЧ:ММ)' value='${lesson.end}'><input type='text' id='subject-${index}' placeholder='Предмет' value='${lesson.subject}'></div>`; }); }"
+                          + "function saveSchedule() { for(let i=0; i<10; i++) { schedule[i].start = document.getElementById('start-' + i).value; schedule[i].end = document.getElementById('end-' + i).value; schedule[i].subject = document.getElementById('subject-' + i).value; } localStorage.setItem('schedule', JSON.stringify(schedule)); alert('Расписание сохранено!'); }"
                           + "let homework = JSON.parse(localStorage.getItem('homework')) || [];"
                           + "function saveHomework() { const subject = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(subject && task) { homework.push({subject, task, grade}); localStorage.setItem('homework', JSON.stringify(homework)); document.getElementById('hw-subject').value = ''; document.getElementById('hw-task').value = ''; document.getElementById('hw-grade').value = ''; renderHomework(); } }"
-                          + "function renderHomework() { const list = document.getElementById('hw-list'); list.innerHTML = ''; homework.forEach((hw, index) => { list.innerHTML += `<div class='card'><b style='color: #90CAF9; font-size: 18px;'>${hw.subject}</b> ${hw.grade ? '<span style=\"color: #EF9A9A; float: right;\">Оценка: ' + hw.grade + '</span>' : ''}<br><span style='display: block; margin-top: 8px; color: #A8B0BC;'>${hw.task}</span></div>`; }); }"
-                          
+                          + "function renderHomework() { const list = document.getElementById('hw-list'); list.innerHTML = ''; homework.forEach((hw, index) => { list.innerHTML += `<div class='card'><b style='color: #90CAF9; font-size: 14px;'>${hw.subject}</b> ${hw.grade ? '<span style=\"color: #EF9A9A; float: right;\">Оценка: ' + hw.grade + '</span>' : ''}<br><span style='display: block; margin-top: 5px; color: #A8B0BC; font-size: 12px;'>${hw.task}</span></div>`; }); }"
                           + "renderSchedule(); renderHomework();"
                           + "</script></body></html>";
 
