@@ -1,493 +1,289 @@
-name: Build Native APK
+package com.example.schooldiary;
 
-on:
-  push:
-  workflow_dispatch:
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+import org.json.JSONArray;
+import org.json.JSONObject;
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
+public class MainActivity extends Activity {
+    private SharedPreferences prefs;
+    private LinearLayout mainContainer;
+    private int currentTab = 0; // 0 - Расписание, 1 - Домашка
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-34 build-tools;34.0.0'
+    private int cText = Color.WHITE;
+    private int cAccent = Color.parseColor("#BB86FC");
+    private int cSub = Color.parseColor("#AAAAAA");
+    private int cBg = Color.parseColor("#12101F");
 
-      - name: Create project files
-        run: |
-          mkdir -p app/src/main/java/com/example/schooldiary
-          mkdir -p app/src/main/res/values
+    private GradientDrawable bgCard, bgInput, bgTabAct, bgTabInact;
 
-          cat <<'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-              package="com.example.schooldiary">
-              <application
-                  android:allowBackup="true"
-                  android:label="Школьный Дневник"
-                  android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("DiaryPrefs", Context.MODE_PRIVATE);
+        initBg();
 
-          cat <<'EOF' > app/src/main/java/com/example/schooldiary/MainActivity.java
-          package com.example.schooldiary;
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setBackgroundColor(cBg);
 
-          import android.app.Activity;
-          import android.content.Context;
-          import android.content.SharedPreferences;
-          import android.graphics.Color;
-          import android.graphics.drawable.GradientDrawable;
-          import android.os.Bundle;
-          import android.text.InputType;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.ViewGroup;
-          import android.widget.Button;
-          import android.widget.EditText;
-          import android.widget.LinearLayout;
-          import android.widget.ScrollView;
-          import android.widget.TextView;
+        mainContainer = new LinearLayout(this);
+        mainContainer.setOrientation(LinearLayout.VERTICAL);
+        mainContainer.setPadding(20, 20, 20, 20);
 
-          import org.json.JSONArray;
-          import org.json.JSONObject;
+        scrollView.addView(mainContainer);
+        setContentView(scrollView);
 
-          public class MainActivity extends Activity {
-              private SharedPreferences prefs;
-              private LinearLayout mainContainer;
-              private LinearLayout contentContainer;
-              private int currentTab = 0;
-              private int currentDay = 0;
+        renderUI();
+    }
 
-              private int colorText = Color.WHITE;
-              private int colorAccent = Color.parseColor("#BB86FC");
-              private int colorSub = Color.parseColor("#AAAAAA");
-              private int colorBg = Color.parseColor("#12101F"); // Оптимизированный статичный фон
+    private void initBg() {
+        bgCard = new GradientDrawable();
+        bgCard.setColor(Color.parseColor("#661E1E1E"));
+        bgCard.setCornerRadius(20f);
+        bgCard.setStroke(2, Color.parseColor("#33FFFFFF"));
 
-              private GradientDrawable bgGlassCard;
-              private GradientDrawable bgGlassInput;
-              private GradientDrawable bgGlassButton;
-              private GradientDrawable bgGlassTabActive;
-              private GradientDrawable bgGlassTabInactive;
-              private GradientDrawable bgGlassDayActive;
-              private GradientDrawable bgGlassDayInactive;
+        bgInput = new GradientDrawable();
+        bgInput.setColor(Color.parseColor("#33000000"));
+        bgInput.setCornerRadius(10f);
+        bgInput.setStroke(1, Color.parseColor("#22FFFFFF"));
 
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  prefs = getSharedPreferences("DiaryPrefs", Context.MODE_PRIVATE);
-                  
-                  initGlassBackgrounds();
-                  
-                  ScrollView scrollView = new ScrollView(this);
-                  scrollView.setBackgroundColor(colorBg);
-                  
-                  mainContainer = new LinearLayout(this);
-                  mainContainer.setOrientation(LinearLayout.VERTICAL);
-                  mainContainer.setPadding(40, 60, 40, 60);
-                  
-                  scrollView.addView(mainContainer);
-                  setContentView(scrollView);
-                  
-                  buildTabs();
-                  contentContainer = new LinearLayout(this);
-                  contentContainer.setOrientation(LinearLayout.VERTICAL);
-                  mainContainer.addView(contentContainer);
-                  
-                  switchTab(0);
-              }
+        bgTabAct = new GradientDrawable();
+        bgTabAct.setColor(cAccent);
+        bgTabAct.setCornerRadius(20f);
 
-              private void initGlassBackgrounds() {
-                  int strokeColor = Color.parseColor("#33FFFFFF");
-                  
-                  bgGlassCard = new GradientDrawable();
-                  bgGlassCard.setColor(Color.parseColor("#661E1E1E"));
-                  bgGlassCard.setCornerRadius(30f);
-                  bgGlassCard.setStroke(2, strokeColor);
+        bgTabInact = new GradientDrawable();
+        bgTabInact.setColor(Color.TRANSPARENT);
+    }
 
-                  bgGlassInput = new GradientDrawable();
-                  bgGlassInput.setColor(Color.parseColor("#33000000"));
-                  bgGlassInput.setCornerRadius(15f);
-                  bgGlassInput.setStroke(1, Color.parseColor("#22FFFFFF"));
+    private void renderUI() {
+        mainContainer.removeAllViews();
 
-                  bgGlassButton = new GradientDrawable();
-                  bgGlassButton.setColor(Color.parseColor("#44FFFFFF"));
-                  bgGlassButton.setCornerRadius(15f);
+        // Вкладки
+        LinearLayout tabLayout = new LinearLayout(this);
+        tabLayout.setOrientation(LinearLayout.HORIZONTAL);
+        tabLayout.setPadding(0, 0, 0, 20);
 
-                  bgGlassTabActive = new GradientDrawable();
-                  bgGlassTabActive.setColor(Color.parseColor("#55BB86FC"));
-                  bgGlassTabActive.setCornerRadius(20f);
+        TextView tab1 = createTabButton("Расписание", 0);
+        TextView tab2 = createTabButton("Домашка", 1);
 
-                  bgGlassTabInactive = new GradientDrawable();
-                  bgGlassTabInactive.setColor(Color.TRANSPARENT);
+        tabLayout.addView(tab1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        tabLayout.addView(tab2, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        mainContainer.addView(tabLayout);
 
-                  bgGlassDayActive = new GradientDrawable();
-                  bgGlassDayActive.setColor(Color.parseColor("#55BB86FC"));
-                  bgGlassDayActive.setCornerRadius(15f);
+        if (currentTab == 0) {
+            renderScheduleTable();
+        } else {
+            renderHomework();
+        }
+    }
 
-                  bgGlassDayInactive = new GradientDrawable();
-                  bgGlassDayInactive.setColor(Color.parseColor("#22FFFFFF"));
-                  bgGlassDayInactive.setCornerRadius(15f);
-              }
+    private TextView createTabButton(String text, int tabIndex) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(16);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(0, 20, 0, 20);
+        tv.setTextColor(currentTab == tabIndex ? Color.BLACK : cText);
+        tv.setBackground(currentTab == tabIndex ? bgTabAct : bgTabInact);
+        tv.setOnClickListener(v -> {
+            currentTab = tabIndex;
+            renderUI();
+        });
+        return tv;
+    }
 
-              private void buildTabs() {
-                  LinearLayout tabLayout = new LinearLayout(this);
-                  tabLayout.setOrientation(LinearLayout.HORIZONTAL);
-                  tabLayout.setPadding(0, 0, 0, 30);
-                  
-                  TextView tab1 = createTabButton("Расписание", 0);
-                  TextView tab2 = createTabButton("Домашка", 1);
-                  
-                  tabLayout.addView(tab1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                  tabLayout.addView(tab2, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                  mainContainer.addView(tabLayout);
-              }
+    private void renderScheduleTable() {
+        // Горизонтальный скролл для таблицы
+        HorizontalScrollView hScroll = new HorizontalScrollView(this);
+        hScroll.setHorizontalScrollBarEnabled(true);
 
-              private TextView createTabButton(String text, int tabIndex) {
-                  TextView tv = new TextView(this);
-                  tv.setText(text);
-                  tv.setTextSize(18);
-                  tv.setGravity(Gravity.CENTER);
-                  tv.setPadding(0, 25, 0, 25);
-                  tv.setTextColor(currentTab == tabIndex ? Color.BLACK : colorText);
-                  tv.setBackground(currentTab == tabIndex ? bgGlassTabActive : bgGlassTabInactive);
-                  
-                  tv.setOnTouchListener((v, event) -> {
-                      if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                          v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(100).start();
-                      } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
-                          v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
-                      }
-                      return false;
-                  });
+        LinearLayout tableLayout = new LinearLayout(this);
+        tableLayout.setOrientation(LinearLayout.HORIZONTAL);
 
-                  tv.setOnClickListener(v -> {
-                      if (currentTab != tabIndex) {
-                          switchTab(tabIndex);
-                      }
-                  });
-                  return tv;
-              }
+        String[] days = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб"};
 
-              private void switchTab(int tabIndex) {
-                  currentTab = tabIndex;
-                  
-                  // Обновляем цвета вкладок
-                  LinearLayout tabLayout = (LinearLayout) mainContainer.getChildAt(0);
-                  for (int i = 0; i < tabLayout.getChildCount(); i++) {
-                      TextView tab = (TextView) tabLayout.getChildAt(i);
-                      tab.setTextColor(i == currentTab ? Color.BLACK : colorText);
-                      tab.setBackground(i == currentTab ? bgGlassTabActive : bgGlassTabInactive);
-                  }
+        for (int d = 0; d < 6; d++) {
+            LinearLayout dayColumn = new LinearLayout(this);
+            dayColumn.setOrientation(LinearLayout.VERTICAL);
+            dayColumn.setBackground(bgCard);
+            dayColumn.setPadding(10, 10, 10, 10);
+            
+            LinearLayout.LayoutParams colParams = new LinearLayout.LayoutParams(400, ViewGroup.LayoutParams.WRAP_CONTENT); // Фиксированная ширина колонки
+            colParams.setMargins(10, 0, 10, 0);
 
-                  // Очищаем контент
-                  contentContainer.removeAllViews();
-                  
-                  // Добавляем новый контент с плавной анимацией появления
-                  View newContent = currentTab == 0 ? renderSchedule() : renderHomework();
-                  newContent.setAlpha(0f);
-                  newContent.animate().alpha(1f).setDuration(250).start();
-                  contentContainer.addView(newContent);
-              }
+            TextView dayTitle = new TextView(this);
+            dayTitle.setText(days[d]);
+            dayTitle.setTextColor(cAccent);
+            dayTitle.setTextSize(18);
+            dayTitle.setGravity(Gravity.CENTER);
+            dayTitle.setPadding(0, 0, 0, 15);
+            dayColumn.addView(dayTitle);
 
-              private LinearLayout renderSchedule() {
-                  LinearLayout container = new LinearLayout(this);
-                  container.setOrientation(LinearLayout.VERTICAL);
+            JSONArray daySchedule = getScheduleForDay(d);
 
-                  TextView title = new TextView(this);
-                  title.setText("Расписание");
-                  title.setTextSize(24);
-                  title.setTextColor(colorText);
-                  title.setPadding(0, 0, 0, 30);
-                  container.addView(title);
+            for (int i = 0; i < 10; i++) {
+                LinearLayout lessonCard = new LinearLayout(this);
+                lessonCard.setOrientation(LinearLayout.VERTICAL);
+                lessonCard.setBackground(bgInput);
+                lessonCard.setPadding(10, 10, 10, 10);
+                LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cardParams.setMargins(0, 0, 0, 10);
 
-                  LinearLayout daysLayout = new LinearLayout(this);
-                  daysLayout.setOrientation(LinearLayout.HORIZONTAL);
-                  daysLayout.setPadding(0, 0, 0, 30);
-                  String[] days = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб"};
-                  
-                  for (int i = 0; i < 6; i++) {
-                      final int dayIdx = i;
-                      TextView dayTv = new TextView(this);
-                      dayTv.setText(days[i]);
-                      dayTv.setTextSize(16);
-                      dayTv.setGravity(Gravity.CENTER);
-                      dayTv.setPadding(0, 20, 0, 20);
-                      dayTv.setTextColor(currentDay == i ? Color.BLACK : colorText);
-                      dayTv.setBackground(currentDay == i ? bgGlassDayActive : bgGlassDayInactive);
-                      
-                      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-                      params.setMargins(8, 0, 8, 0);
-                      
-                      dayTv.setOnTouchListener((v, event) -> {
-                          if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                              v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(100).start();
-                          } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
-                              v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
-                          }
-                          return false;
-                      });
+                TextView lessonNum = new TextView(this);
+                lessonNum.setText("Урок " + (i + 1));
+                lessonNum.setTextColor(Color.WHITE);
+                lessonNum.setTextSize(12);
+                lessonCard.addView(lessonNum);
 
-                      dayTv.setOnClickListener(v -> {
-                          if (currentDay != dayIdx) {
-                              currentDay = dayIdx;
-                              switchTab(0); // Перерисовываем расписание
-                          }
-                      });
-                      daysLayout.addView(dayTv, params);
-                  }
-                  container.addView(daysLayout);
+                // Время начала и конца (в одной строке для экономии места)
+                LinearLayout timeRow = new LinearLayout(this);
+                timeRow.setOrientation(LinearLayout.HORIZONTAL);
+                
+                EditText etStart = createTableInput("Начало", d, i, 0, daySchedule);
+                EditText etEnd = createTableInput("Конец", d, i, 1, daySchedule);
+                
+                LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                timeRow.addView(etStart, timeParams);
+                timeRow.addView(etEnd, timeParams);
+                
+                lessonCard.addView(timeRow);
 
-                  JSONArray daySchedule = getScheduleForDay(currentDay);
+                // Предмет
+                EditText etSub = createTableInput("Предмет", d, i, 2, daySchedule);
+                lessonCard.addView(etSub);
 
-                  for (int i = 0; i < 10; i++) {
-                      LinearLayout card = new LinearLayout(this);
-                      card.setOrientation(LinearLayout.VERTICAL);
-                      card.setBackground(bgGlassCard);
-                      card.setPadding(30, 30, 30, 30);
-                      LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                      cardParams.setMargins(0, 0, 0, 25);
-                      
-                      TextView lessonTitle = new TextView(this);
-                      lessonTitle.setText("Урок " + (i + 1));
-                      lessonTitle.setTextColor(colorAccent);
-                      lessonTitle.setTextSize(18);
-                      lessonTitle.setPadding(0, 0, 0, 15);
-                      card.addView(lessonTitle);
+                dayColumn.addView(lessonCard, cardParams);
+            }
 
-                      EditText etStart = createInput("Начало", i, 0, daySchedule);
-                      EditText etEnd = createInput("Конец", i, 1, daySchedule);
-                      EditText etSub = createInput("Предмет", i, 2, daySchedule);
+            tableLayout.addView(dayColumn, colParams);
+        }
 
-                      card.addView(etStart);
-                      card.addView(etEnd);
-                      card.addView(etSub);
-                      
-                      container.addView(card, cardParams);
-                  }
-                  return container;
-              }
+        hScroll.addView(tableLayout);
+        mainContainer.addView(hScroll);
+    }
 
-              private EditText createInput(String hint, int lessonIndex, int field, JSONArray daySchedule) {
-                  EditText et = new EditText(this);
-                  et.setHint(hint);
-                  et.setTextColor(colorText);
-                  et.setHintTextColor(colorSub);
-                  et.setBackground(bgGlassInput);
-                  et.setPadding(30, 25, 30, 25);
-                  et.setTextSize(16);
-                  
-                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                  p.setMargins(0, 10, 0, 0);
-                  et.setLayoutParams(p);
+    private EditText createTableInput(String hint, int day, int lessonIdx, int field, JSONArray daySchedule) {
+        EditText et = new EditText(this);
+        et.setHint(hint);
+        et.setTextColor(cText);
+        et.setHintTextColor(cSub);
+        et.setBackgroundColor(Color.TRANSPARENT);
+        et.setTextSize(12);
+        et.setPadding(5, 5, 5, 5);
 
-                  try {
-                      JSONObject obj = daySchedule.getJSONObject(lessonIndex);
-                      et.setText(obj.getString(field == 0 ? "start" : field == 1 ? "end" : "sub"));
-                  } catch (Exception e) {}
+        try {
+            JSONObject obj = daySchedule.getJSONObject(lessonIdx);
+            et.setText(obj.getString(field == 0 ? "start" : field == 1 ? "end" : "sub"));
+        } catch (Exception e) {}
 
-                  et.setOnFocusChangeListener((v, hasFocus) -> {
-                      if (!hasFocus) {
-                          saveScheduleField(lessonIndex, field, et.getText().toString());
-                      }
-                  });
-                  return et;
-              }
+        et.setOnFocusChangeListener((v, hasFocus) -> {
+            if (!hasFocus) {
+                saveScheduleField(day, lessonIdx, field, et.getText().toString());
+            }
+        });
+        return et;
+    }
 
-              private LinearLayout renderHomework() {
-                  LinearLayout container = new LinearLayout(this);
-                  container.setOrientation(LinearLayout.VERTICAL);
+    private void renderHomework() {
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
 
-                  TextView title = new TextView(this);
-                  title.setText("Домашка и Оценки");
-                  title.setTextSize(24);
-                  title.setTextColor(colorText);
-                  title.setPadding(0, 0, 0, 30);
-                  container.addView(title);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setBackground(bgCard);
+        form.setPadding(20, 20, 20, 20);
 
-                  LinearLayout form = new LinearLayout(this);
-                  form.setOrientation(LinearLayout.VERTICAL);
-                  form.setBackground(bgGlassCard);
-                  form.setPadding(30, 30, 30, 30);
-                  
-                  EditText etSubject = new EditText(this); etSubject.setHint("Предмет"); etSubject.setTextColor(colorText); etSubject.setHintTextColor(colorSub); etSubject.setBackground(bgGlassInput); etSubject.setPadding(30,25,30,25); etSubject.setTextSize(16);
-                  LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p1.setMargins(0,0,0,15); etSubject.setLayoutParams(p1);
-                  
-                  EditText etTask = new EditText(this); etTask.setHint("Задание"); etTask.setTextColor(colorText); etTask.setHintTextColor(colorSub); etTask.setBackground(bgGlassInput); etTask.setPadding(30,25,30,25); etTask.setTextSize(16);
-                  LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p2.setMargins(0,0,0,15); etTask.setLayoutParams(p2);
-                  
-                  EditText etGrade = new EditText(this); etGrade.setHint("Оценка (1-5)"); etGrade.setTextColor(colorText); etGrade.setHintTextColor(colorSub); etGrade.setBackground(bgGlassInput); etGrade.setPadding(30,25,30,25); etGrade.setTextSize(16); etGrade.setInputType(InputType.TYPE_CLASS_NUMBER);
-                  LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p3.setMargins(0,0,0,15); etGrade.setLayoutParams(p3);
-                  
-                  Button btnAdd = new Button(this);
-                  btnAdd.setText("ДОБАВИТЬ");
-                  btnAdd.setBackground(bgGlassButton);
-                  btnAdd.setTextColor(Color.WHITE);
-                  btnAdd.setTextSize(16);
-                  
-                  btnAdd.setOnTouchListener((v, event) -> {
-                      if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                          v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(100).start();
-                      } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
-                          v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
-                      }
-                      return false;
-                  });
+        EditText eS = new EditText(this); eS.setHint("Предмет"); eS.setTextColor(cText); eS.setHintTextColor(cSub); eS.setBackground(bgInput); eS.setPadding(20,20,20,20);
+        EditText eT = new EditText(this); eT.setHint("Задание"); eT.setTextColor(cText); eT.setHintTextColor(cSub); eT.setBackground(bgInput); eT.setPadding(20,20,20,20);
+        EditText eG = new EditText(this); eG.setHint("Оценка"); eG.setTextColor(cText); eG.setHintTextColor(cSub); eG.setBackground(bgInput); eG.setPadding(20,20,20,20); eG.setInputType(InputType.TYPE_CLASS_NUMBER);
 
-                  form.addView(etSubject);
-                  form.addView(etTask);
-                  form.addView(etGrade);
-                  form.addView(btnAdd);
-                  
-                  LinearLayout.LayoutParams formParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                  formParams.setMargins(0, 0, 0, 30);
-                  container.addView(form, formParams);
+        Button b = new Button(this);
+        b.setText("ДОБАВИТЬ");
+        b.setBackground(bgTabAct);
+        b.setTextColor(Color.BLACK);
 
-                  LinearLayout listContainer = new LinearLayout(this);
-                  listContainer.setOrientation(LinearLayout.VERTICAL);
+        form.addView(eS); form.addView(eT); form.addView(eG); form.addView(b);
+        container.addView(form);
 
-                  btnAdd.setOnClickListener(v -> {
-                      String sub = etSubject.getText().toString();
-                      String task = etTask.getText().toString();
-                      String grade = etGrade.getText().toString();
-                      if(!sub.isEmpty() && !task.isEmpty()) {
-                          saveHomework(sub, task, grade);
-                          etSubject.setText(""); etTask.setText(""); etGrade.setText("");
-                          switchTab(1); // Перерисовываем список
-                      }
-                  });
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, 20, 0, 0);
 
-                  JSONArray hwArray = getHomeworkList();
-                  for (int i = 0; i < hwArray.length(); i++) {
-                      try {
-                          JSONObject hw = hwArray.getJSONObject(i);
-                          LinearLayout hwCard = new LinearLayout(this);
-                          hwCard.setOrientation(LinearLayout.VERTICAL);
-                          hwCard.setBackground(bgGlassCard);
-                          hwCard.setPadding(30, 30, 30, 30);
-                          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                          lp.setMargins(0, 0, 0, 20);
+        b.setOnClickListener(v -> {
+            String s = eS.getText().toString(), t = eT.getText().toString(), g = eG.getText().toString();
+            if(!s.isEmpty() && !t.isEmpty()) {
+                saveHomework(s, t, g);
+                eS.setText(""); eT.setText(""); eG.setText("");
+                renderUI();
+            }
+        });
 
-                          TextView subTv = new TextView(this);
-                          subTv.setText(hw.getString("subject") + (hw.getString("grade").isEmpty() ? "" : "  —  Оценка: " + hw.getString("grade")));
-                          subTv.setTextColor(getGradeColor(hw.getString("grade")));
-                          subTv.setTextSize(20);
-                          subTv.setPadding(0,0,0,10);
+        JSONArray hws = getHomeworkList();
+        for (int i = 0; i < hws.length(); i++) {
+            try {
+                JSONObject hw = hws.getJSONObject(i);
+                LinearLayout hwCard = new LinearLayout(this);
+                hwCard.setOrientation(LinearLayout.VERTICAL);
+                hwCard.setBackground(bgCard);
+                hwCard.setPadding(20, 20, 20, 20);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.setMargins(0, 0, 0, 15);
 
-                          TextView taskTv = new TextView(this);
-                          taskTv.setText(hw.getString("task"));
-                          taskTv.setTextColor(colorSub);
-                          taskTv.setTextSize(16);
+                TextView st = new TextView(this);
+                st.setText(hw.getString("subject") + (hw.getString("grade").isEmpty() ? "" : "  —  Оценка: " + hw.getString("grade")));
+                st.setTextColor(getCol(hw.getString("grade")));
+                st.setTextSize(18);
 
-                          hwCard.addView(subTv);
-                          hwCard.addView(taskTv);
-                          listContainer.addView(hwCard, lp);
-                      } catch (Exception e) {}
-                  }
-                  container.addView(listContainer);
-                  return container;
-              }
+                TextView tt = new TextView(this);
+                tt.setText(hw.getString("task"));
+                tt.setTextColor(cSub);
+                tt.setTextSize(14);
 
-              private int getGradeColor(String grade) {
-                  try {
-                      int g = Integer.parseInt(grade);
-                      if (g <= 2) return Color.parseColor("#FF5252");
-                      if (g == 3) return Color.parseColor("#FFA726");
-                      if (g == 4) return Color.parseColor("#FFF176");
-                      if (g == 5) return Color.parseColor("#81C784");
-                  } catch (Exception e) {}
-                  return colorAccent;
-              }
+                hwCard.addView(st); hwCard.addView(tt); list.addView(hwCard, lp);
+            } catch (Exception e) {}
+        }
+        container.addView(list);
+        mainContainer.addView(container);
+    }
 
-              private JSONArray getScheduleForDay(int day) {
-                  String json = prefs.getString("schedule_" + day, "");
-                  try {
-                      if (json.isEmpty()) throw new Exception();
-                      return new JSONArray(json);
-                  } catch (Exception e) {
-                      JSONArray arr = new JSONArray();
-                      for (int i = 0; i < 10; i++) {
-                          try {
-                              JSONObject obj = new JSONObject();
-                              obj.put("start", ""); obj.put("end", ""); obj.put("sub", "");
-                              arr.put(obj);
-                          } catch (Exception ex) {}
-                      }
-                      return arr;
-                  }
-              }
+    private int getCol(String g) {
+        try { int i = Integer.parseInt(g); if (i <= 2) return Color.parseColor("#FF5252"); if (i == 3) return Color.parseColor("#FFA726"); if (i == 4) return Color.parseColor("#FFF176"); if (i == 5) return Color.parseColor("#81C784"); } catch (Exception e) {}
+        return cAccent;
+    }
 
-              private void saveScheduleField(int lessonIdx, int field, String value) {
-                  JSONArray arr = getScheduleForDay(currentDay);
-                  try {
-                      JSONObject obj = arr.getJSONObject(lessonIdx);
-                      obj.put(field == 0 ? "start" : field == 1 ? "end" : "sub", value);
-                      prefs.edit().putString("schedule_" + currentDay, arr.toString()).apply();
-                  } catch (Exception e) {}
-              }
+    private JSONArray getScheduleForDay(int day) {
+        String j = prefs.getString("schedule_" + day, "");
+        try { if (j.isEmpty()) throw new Exception(); return new JSONArray(j); }
+        catch (Exception e) { JSONArray a = new JSONArray(); for (int i = 0; i < 10; i++) { try { JSONObject o = new JSONObject(); o.put("start", ""); o.put("end", ""); o.put("sub", ""); a.put(o); } catch (Exception ex) {} } return a; }
+    }
 
-              private JSONArray getHomeworkList() {
-                  String json = prefs.getString("homework", "[]");
-                  try { return new JSONArray(json); } catch (Exception e) { return new JSONArray(); }
-              }
+    private void saveScheduleField(int day, int i, int f, String v) {
+        JSONArray a = getScheduleForDay(day);
+        try { JSONObject o = a.getJSONObject(i); o.put(f == 0 ? "start" : f == 1 ? "end" : "sub", v); prefs.edit().putString("schedule_" + day, a.toString()).apply(); } catch (Exception e) {}
+    }
 
-              private void saveHomework(String sub, String task, String grade) {
-                  JSONArray arr = getHomeworkList();
-                  try {
-                      JSONObject obj = new JSONObject();
-                      obj.put("subject", sub);
-                      obj.put("task", task);
-                      obj.put("grade", grade);
-                      arr.put(obj);
-                      prefs.edit().putString("homework", arr.toString()).apply();
-                  } catch (Exception e) {}
-              }
-          }
-          EOF
+    private JSONArray getHomeworkList() {
+        String j = prefs.getString("homework", "[]");
+        try { return new JSONArray(j); } catch (Exception e) { return new JSONArray(); }
+    }
 
-      - name: Build APK
-        run: |
-          BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
-          PLATFORM=$ANDROID_HOME/platforms/android-34
-          
-          $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
-          $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
-          
-          mkdir -p obj
-          javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.java app/src/main/java/com/example/schooldiary/MainActivity.java
-          
-          $BUILD_TOOLS/d8 --output . --lib $PLATFORM/android.jar obj/com/example/schooldiary/*.class
-          
-          cd obj && zip -r ../classes.jar com/ && cd ..
-          $BUILD_TOOLS/aapt2 link -o app.unaligned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml compiled_res.zip
-          
-          zip -j app.unaligned.apk classes.dex
-          
-          $BUILD_TOOLS/zipalign -v 4 app.unaligned.apk app.aligned.apk
-          
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          
-          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SchoolDiary-APK
-          path: app-debug.apk
+    private void saveHomework(String s, String t, String g) {
+        JSONArray a = getHomeworkList();
+        try { JSONObject o = new JSONObject(); o.put("subject", s); o.put("task", t); o.put("grade", g); a.put(o); prefs.edit().putString("homework", a.toString()).apply(); } catch (Exception e) {}
+    }
+}
