@@ -19,6 +19,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
 
       - name: Create project files
         run: |
@@ -71,35 +73,28 @@ jobs:
 
       - name: Build APK with AAPT2 and D8
         run: |
-          # 1. Находим пути к Android SDK
-          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-          PLATFORM=$(ls -d $ANDROID_HOME/platforms/* | tail -1)
+          BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
+          PLATFORM=$ANDROID_HOME/platforms/android-34
 
-          echo "Using Build Tools: $BUILD_TOOLS"
-          echo "Using Platform: $PLATFORM"
-
-          # 2. Компилируем ресурсы
+          # 1. Компилируем ресурсы
           $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
           $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
 
-          # 3. Компилируем Java-код
+          # 2. Компилируем Java-код
+          mkdir -p obj
           javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.java app/src/main/java/com/example/schooldiary/MainActivity.java
 
-          # 4. Конвертируем в DEX
+          # 3. Конвертируем в DEX
           $BUILD_TOOLS/d8 --output . --lib $PLATFORM/android.jar obj/com/example/schooldiary/*.class
 
-          # 5. Пакуем все в APK
+          # 4. Пакуем все в APK
           cd obj && zip -r ../classes.jar com/ && cd ..
           $BUILD_TOOLS/aapt2 link -o app.unaligned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml compiled_res.zip
           zip -j app.unaligned.apk classes.dex
 
-          # 6. Выравниваем и подписываем (отладочным ключом)
+          # 5. Выравниваем и подписываем
           $BUILD_TOOLS/zipalign -v 4 app.unaligned.apk app.aligned.apk
-          
-          # Создаем отладочный ключ
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          
-          # Подписываем
           $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
 
       - name: Upload APK
