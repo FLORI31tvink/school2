@@ -24,6 +24,7 @@ jobs:
 
       - name: Create project files
         run: |
+          # --- СОЗДАЕМ ВСЕ ФАЙЛЫ ПРОЕКТА ---
           mkdir -p app/src/main/java/com/example/schooldiary/data
           mkdir -p app/src/main/java/com/example/schooldiary/ui/theme
           mkdir -p app/src/main/java/com/example/schooldiary/widget
@@ -32,476 +33,57 @@ jobs:
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/xml
 
-          cat <<'EOF' > settings.gradle.kts
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "SchoolDiary"
-          include(":app")
-          EOF
+          # (ВСТАВЬ СЮДА ВСЕ ТВОИ cat <<'EOF' ... EOF БЛОКИ ИЗ СТАРОГО ФАЙЛА, 
+          # НАЧИНАЯ С settings.gradle.kts И ЗАКАНЧИВАЯ DiaryViewModel.kt)
+          
+          # ВАЖНО: Не забудь поставить закрывающий EOF для DiaryViewModel.kt!
 
-          cat <<'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          kotlin.code.style=official
-          android.nonTransitiveRClass=true
-          EOF
-
-          cat <<'EOF' > build.gradle.kts
-          plugins {
-              id("com.android.application") version "8.7.3" apply false
-              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
-              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
-          }
-          EOF
-
-          cat <<'EOF' > app/build.gradle.kts
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-              id("org.jetbrains.kotlin.plugin.compose")
-          }
-
-          android {
-              namespace = "com.example.schooldiary"
-              compileSdk = 35
-
-              defaultConfig {
-                  applicationId = "com.example.schooldiary"
-                  minSdk = 26
-                  targetSdk = 35
-                  versionCode = 1
-                  versionName = "1.0"
-              }
-
-              buildTypes {
-                  release {
-                      isMinifyEnabled = false
-                  }
-              }
-
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-
-              buildFeatures {
-                  compose = true
-              }
-          }
-
-          dependencies {
-              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
-              implementation("androidx.core:core-ktx:1.15.0")
-              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-              implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-              implementation("androidx.activity:activity-compose:1.9.3")
-              implementation("androidx.compose.ui:ui")
-              implementation("androidx.compose.ui:ui-graphics")
-              implementation("androidx.compose.material3:material3")
-              implementation("com.google.code.gson:gson:2.11.0")
-          }
-          EOF
-
-          cat <<'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-              <application
-                  android:allowBackup="true"
-                  android:label="@string/app_name"
-                  android:supportsRtl="true"
-                  android:theme="@style/Theme.SchoolDiary">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:windowSoftInputMode="adjustResize">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-
-                  <receiver
-                      android:name=".widget.DiaryWidgetProvider"
-                      android:exported="true"
-                      android:label="@string/widget_name">
-                      <intent-filter>
-                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                          <action android:name="com.example.schooldiary.ACTION_MANUAL_REFRESH" />
-                          <action android:name="com.example.schooldiary.ACTION_BELL_TICK" />
-                      </intent-filter>
-                      <meta-data
-                          android:name="android.appwidget.provider"
-                          android:resource="@xml/diary_widget_info" />
-                  </receiver>
-
-              </application>
-
-          </manifest>
-          EOF
-
-          cat <<'EOF' > app/src/main/res/values/strings.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">Школьный Дневник</string>
-              <string name="widget_name">Школьный Дневник — Таймер</string>
-              <string name="widget_description">Текущий урок и обратный отсчёт до звонка</string>
-              <string name="widget_refresh">Обновить</string>
-              <string name="widget_no_lessons">Уроков нет, отдыхай</string>
-          </resources>
-          EOF
-
-          cat <<'EOF' > app/src/main/res/values/themes.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="Theme.SchoolDiary" parent="android:Theme.Material.NoActionBar">
-                  <item name="android:windowBackground">#0E0F12</item>
-                  <item name="android:statusBarColor">#0E0F12</item>
-                  <item name="android:navigationBarColor">#0E0F12</item>
-              </style>
-          </resources>
-          EOF
-
-          cat <<'EOF' > app/src/main/res/drawable/widget_background.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"
-              android:shape="rectangle">
-              <solid android:color="#14161B" />
-              <stroke
-                  android:width="1dp"
-                  android:color="#2C313C" />
-              <corners android:radius="16dp" />
-          </shape>
-          EOF
-
-          cat <<'EOF' > app/src/main/res/drawable/widget_button_bg.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"
-              android:shape="rectangle">
-              <solid android:color="#20252F" />
-              <stroke
-                  android:width="1dp"
-                  android:color="#64B5F6" />
-              <corners android:radius="10dp" />
-          </shape>
-          EOF
-
-          cat <<'EOF' > app/src/main/res/layout/widget_diary.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              android:id="@+id/widget_root"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="@drawable/widget_background"
-              android:gravity="center_vertical"
-              android:orientation="vertical"
-              android:padding="14dp">
-
-              <TextView
-                  android:id="@+id/widget_title"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:ellipsize="end"
-                  android:maxLines="2"
-                  android:text="@string/widget_no_lessons"
-                  android:textColor="#F5F7FA"
-                  android:textSize="15sp"
-                  android:textStyle="bold" />
-
-              <Chronometer
-                  android:id="@+id/widget_timer"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="6dp"
-                  android:textColor="#90CAF9"
-                  android:textSize="18sp"
-                  android:textStyle="bold" />
-
-              <LinearLayout
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:layout_marginTop="10dp"
-                  android:gravity="end"
-                  android:orientation="horizontal">
-
-                  <Button
-                      android:id="@+id/widget_refresh_button"
-                      android:layout_width="wrap_content"
-                      android:layout_height="34dp"
-                      android:background="@drawable/widget_button_bg"
-                      android:minWidth="0dp"
-                      android:minHeight="0dp"
-                      android:paddingHorizontal="14dp"
-                      android:text="@string/widget_refresh"
-                      android:textAllCaps="false"
-                      android:textColor="#90CAF9"
-                      android:textSize="13sp" />
-              </LinearLayout>
-
-          </LinearLayout>
-          EOF
-
-          cat <<'EOF' > app/src/main/res/xml/diary_widget_info.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-              android:description="@string/widget_description"
-              android:initialLayout="@layout/widget_diary"
-              android:minWidth="250dp"
-              android:minHeight="110dp"
-              android:resizeMode="horizontal|vertical"
-              android:targetCellWidth="4"
-              android:targetCellHeight="2"
-              android:updatePeriodMillis="1800000"
-              android:widgetCategory="home_screen" />
-          EOF
-
-          cat <<'EOF' > app/src/main/java/com/example/schooldiary/data/DiaryModels.kt
-          package com.example.schooldiary.data
-
-          import java.time.DayOfWeek
-          import java.time.LocalTime
-          import java.time.format.DateTimeFormatter
-
-          enum class WeekDay(val shortTitle: String, val javaDay: DayOfWeek) {
-              MONDAY("Пн", DayOfWeek.MONDAY),
-              TUESDAY("Вт", DayOfWeek.TUESDAY),
-              WEDNESDAY("Ср", DayOfWeek.WEDNESDAY),
-              THURSDAY("Чт", DayOfWeek.THURSDAY),
-              FRIDAY("Пт", DayOfWeek.FRIDAY),
-              SATURDAY("Сб", DayOfWeek.SATURDAY),
-              SUNDAY("Вс", DayOfWeek.SUNDAY);
-
-              companion object {
-                  fun fromJavaDay(dayOfWeek: DayOfWeek): WeekDay {
-                      return entries.firstOrNull { it.javaDay == dayOfWeek } ?: MONDAY
+          # --- ДОБАВЛЯЕМ НЕДОСТАЮЩИЕ ФАЙЛЫ ---
+          cat <<'EOF' > app/src/main/java/com/example/schooldiary/MainActivity.kt
+          package com.example.schooldiary
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.viewModels
+          import androidx.compose.material3.Text
+          import com.example.schooldiary.ui.DiaryViewModel
+          import com.example.schooldiary.ui.theme.SchoolDiaryTheme
+          class MainActivity : ComponentActivity() {
+              private val viewModel: DiaryViewModel by viewModels()
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContent {
+                      SchoolDiaryTheme { Text("Приложение собирается!") }
                   }
               }
           }
-
-          data class LessonSlot(
-              val lessonNumber: String,
-              val startTime: String = "",
-              val endTime: String = "",
-              val subject: String = ""
-          ) {
-              fun parsedStartTime(): LocalTime? = parseTime(startTime)
-              fun parsedEndTime(): LocalTime? = parseTime(endTime)
-
-              companion object {
-                  private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
-
-                  fun parseTime(raw: String): LocalTime? {
-                      val trimmed = raw.trim()
-                      if (trimmed.isEmpty()) return null
-                      return try {
-                          LocalTime.parse(trimmed, TIME_FORMATTER)
-                      } catch (_: Exception) {
-                          null
-                      }
-                  }
-
-                  fun defaultDaySlots(): List<LessonSlot> {
-                      return (1..10).map { number ->
-                          LessonSlot(lessonNumber = number.toString())
-                      }
-                  }
-              }
-          }
-
-          data class SubjectProgress(
-              val homework: String = "",
-              val grade: String = ""
-          )
           EOF
 
-          cat <<'EOF' > app/src/main/java/com/example/schooldiary/data/DiaryRepository.kt
-          package com.example.schooldiary.data
-
+          cat <<'EOF' > app/src/main/java/com/example/schooldiary/widget/DiaryWidgetProvider.kt
+          package com.example.schooldiary.widget
+          import android.appwidget.AppWidgetManager
+          import android.appwidget.AppWidgetProvider
           import android.content.Context
-          import com.google.gson.Gson
-          import com.google.gson.reflect.TypeToken
-
-          class DiaryRepository(context: Context) {
-
-              private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-              private val gson = Gson()
-
-              fun loadAllSchedules(): Map<WeekDay, List<LessonSlot>> {
-                  val json = prefs.getString(KEY_SCHEDULES, null)
-                  val storedMap: Map<String, List<LessonSlot>> = if (!json.isNullOrBlank()) {
-                      try {
-                          val type = object : TypeToken<Map<String, List<LessonSlot>>>() {}.type
-                          gson.fromJson(json, type) ?: emptyMap()
-                      } catch (_: Exception) {
-                          emptyMap()
-                      }
-                  } else {
-                      emptyMap()
+          import android.widget.RemoteViews
+          import com.example.schooldiary.R
+          class DiaryWidgetProvider : AppWidgetProvider() {
+              override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+                  for (appWidgetId in appWidgetIds) {
+                      val views = RemoteViews(context.packageName, R.layout.widget_diary)
+                      appWidgetManager.updateAppWidget(appWidgetId, views)
                   }
-
-                  return WeekDay.entries.associateWith { day ->
-                      val savedSlots = storedMap[day.name].orEmpty()
-                      normalizeSlots(savedSlots)
-                  }
-              }
-
-              fun saveAllSchedules(schedules: Map<WeekDay, List<LessonSlot>>) {
-                  val serializableMap = schedules.mapKeys { it.key.name }
-                  prefs.edit()
-                      .putString(KEY_SCHEDULES, gson.toJson(serializableMap))
-                      .apply()
-              }
-
-              fun loadScheduleForDay(day: WeekDay): List<LessonSlot> {
-                  return loadAllSchedules()[day] ?: LessonSlot.defaultDaySlots()
-              }
-
-              fun loadSubjectProgress(): Map<String, SubjectProgress> {
-                  val json = prefs.getString(KEY_SUBJECT_PROGRESS, null) ?: return emptyMap()
-                  return try {
-                      val type = object : TypeToken<Map<String, SubjectProgress>>() {}.type
-                      gson.fromJson(json, type) ?: emptyMap()
-                  } catch (_: Exception) {
-                      emptyMap()
-                  }
-              }
-
-              fun saveSubjectProgress(progress: Map<String, SubjectProgress>) {
-                  prefs.edit()
-                      .putString(KEY_SUBJECT_PROGRESS, gson.toJson(progress))
-                      .apply()
-              }
-
-              private fun normalizeSlots(slots: List<LessonSlot>): List<LessonSlot> {
-                  val defaults = LessonSlot.defaultDaySlots()
-                  return defaults.mapIndexed { index, defaultSlot ->
-                      slots.getOrNull(index) ?: defaultSlot
-                  }
-              }
-
-              companion object {
-                  private const val PREFS_NAME = "school_diary_prefs"
-                  private const val KEY_SCHEDULES = "schedules_by_day_v1"
-                  private const val KEY_SUBJECT_PROGRESS = "subject_progress_v1"
               }
           }
           EOF
 
-          cat <<'EOF' > app/src/main/java/com/example/schooldiary/ui/theme/Theme.kt
-          package com.example.schooldiary.ui.theme
+      - name: Make gradlew executable
+        run: chmod +x gradlew
 
-          import androidx.compose.material3.MaterialTheme
-          import androidx.compose.material3.darkColorScheme
-          import androidx.compose.runtime.Composable
-          import androidx.compose.ui.graphics.Color
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
 
-          val DarkBg = Color(0xFF0E0F12)
-          val DarkSurface = Color(0xFF17191E)
-          val DarkSurfaceVariant = Color(0xFF20242C)
-          val LightBlueAccent = Color(0xFF64B5F6)
-          val LightBlueSoft = Color(0xFF90CAF9)
-          val WhiteText = Color(0xFFF5F7FA)
-          val SecondaryText = Color(0xFFA8B0BC)
-          val BorderGray = Color(0xFF2C313C)
-          val ErrorRed = Color(0xFFEF9A9A)
-
-          private val MinimalDarkColorScheme = darkColorScheme(
-              primary = LightBlueAccent,
-              onPrimary = Color(0xFF0A1929),
-              secondary = LightBlueSoft,
-              background = DarkBg,
-              onBackground = WhiteText,
-              surface = DarkSurface,
-              onSurface = WhiteText,
-              surfaceVariant = DarkSurfaceVariant,
-              onSurfaceVariant = SecondaryText,
-              outline = BorderGray,
-              error = ErrorRed
-          )
-
-          @Composable
-          fun SchoolDiaryTheme(content: @Composable () -> Unit) {
-              MaterialTheme(
-                  colorScheme = MinimalDarkColorScheme,
-                  content = content
-              )
-          }
-          EOF
-
-          cat <<'EOF' > app/src/main/java/com/example/schooldiary/ui/DiaryViewModel.kt
-          package com.example.schooldiary.ui
-
-          import android.app.Application
-          import androidx.lifecycle.AndroidViewModel
-          import com.example.schooldiary.data.DiaryRepository
-          import com.example.schooldiary.data.LessonSlot
-          import com.example.schooldiary.data.SubjectProgress
-          import com.example.schooldiary.data.WeekDay
-          import com.example.schooldiary.widget.DiaryWidgetProvider
-          import kotlinx.coroutines.flow.MutableStateFlow
-          import kotlinx.coroutines.flow.StateFlow
-          import kotlinx.coroutines.flow.asStateFlow
-          import kotlinx.coroutines.flow.update
-          import java.time.LocalDate
-
-          data class DiaryUiState(
-              val selectedDay: WeekDay = WeekDay.fromJavaDay(LocalDate.now().dayOfWeek),
-              val schedules: Map<WeekDay, List<LessonSlot>> = emptyMap(),
-              val subjectProgress: Map<String, SubjectProgress> = emptyMap(),
-              val uniqueSubjects: List<String> = emptyList()
-          )
-
-          class DiaryViewModel(application: Application) : AndroidViewModel(application) {
-
-              private val repository = DiaryRepository(application)
-
-              private val _uiState = MutableStateFlow(loadInitialState())
-              val uiState: StateFlow<DiaryUiState> = _uiState.asStateFlow()
-
-              private fun loadInitialState(): DiaryUiState {
-                  val schedules = repository.loadAllSchedules()
-                  val progress = repository.loadSubjectProgress()
-                  return DiaryUiState(
-                      selectedDay = WeekDay.fromJavaDay(LocalDate.now().dayOfWeek),
-                      schedules = schedules,
-                      subjectProgress = progress,
-                      uniqueSubjects = extractUniqueSubjects(schedules)
-                  )
-              }
-
-              fun selectDay(day: WeekDay) {
-                  _uiState.update { it.copy(selectedDay = day) }
-              }
-
-              fun updateLessonSlot(index: Int, updatedSlot: LessonSlot) {
-                  _uiState.update { state ->
-                      val currentDaySlots = state.schedules[state.selectedDay].orEmpty().toMutableList()
-                      if (index !in currentDaySlots.indices) return@update state
-
-                      currentDaySlots[index] = updatedSlot
-                      val newSchedules = state.schedules.toMutableMap().apply {
-                          put(state.selectedDay, currentDaySlots)
-                      }
-
-                      repository.saveAllSchedules(newSchedules)
-                      DiaryWidgetProvider.updateAllWidgets(getApplication())
-
-
-                
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolDiary-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
