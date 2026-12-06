@@ -61,7 +61,6 @@ jobs:
                   WebView webView = new WebView(this);
                   WebSettings webSettings = webView.getSettings();
                   
-                  // МАКСИМАЛЬНЫЕ РАЗРЕШЕНИЯ ДЛЯ WEBVIEW
                   webSettings.setJavaScriptEnabled(true);
                   webSettings.setDomStorageEnabled(true);
                   webSettings.setDatabaseEnabled(true);
@@ -80,33 +79,73 @@ jobs:
                           + "input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 12px; border-radius: 5px; width: 100%; margin-bottom: 8px; font-size: 18px; }"
                           + "button { background: #64B5F6; color: #000; border: none; padding: 15px; border-radius: 5px; width: 100%; font-weight: bold; font-size: 18px; margin-top: 10px; margin-bottom: 20px; }"
                           + ".tabs { display: flex; margin-bottom: 15px; gap: 10px; }"
-                          + ".tab { flex: 1; text-align: center; padding: 15px; background: #20242C; border-radius: 8px; font-weight: bold; color: #A8B0BC; font-size: 18px; }"
+                          + ".tab { flex: 1; text-align: center; padding: 15px; background: #20242C; border-radius: 8px; font-weight: bold; color: #A8B0BC; font-size: 18px; cursor: pointer; }"
                           + ".tab.active { background: #64B5F6; color: #000; }"
+                          + ".day-btn { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 10px; border-radius: 5px; flex: 1; text-align: center; font-weight: bold; cursor: pointer; }"
+                          + ".day-btn.active { background: #64B5F6; color: #000; }"
                           + ".hidden { display: none; }"
+                          + ".grade-1, .grade-2 { color: #EF5350 !important; }"
+                          + ".grade-3 { color: #FFA726 !important; }"
+                          + ".grade-4 { color: #FFEE58 !important; }"
+                          + ".grade-5 { color: #66BB6A !important; }"
                           + "</style></head><body>"
+                          
                           + "<div class='tabs'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
-                          + "<div id='schedule'><h2>Расписание и Звонки</h2><div id='lessons-container'></div></div>"
-                          + "<div id='homework' class='hidden'><h2>Домашка и Оценки</h2>"
+                          
+                          + "<div id='schedule'>"
+                          + "<h2>Расписание и Звонки</h2>"
+                          + "<div style='display: flex; gap: 5px; margin-bottom: 15px; flex-wrap: wrap;'>"
+                          + "<div class='day-btn active' id='day-0' onclick='selectDay(0)'>Пн</div>"
+                          + "<div class='day-btn' id='day-1' onclick='selectDay(1)'>Вт</div>"
+                          + "<div class='day-btn' id='day-2' onclick='selectDay(2)'>Ср</div>"
+                          + "<div class='day-btn' id='day-3' onclick='selectDay(3)'>Чт</div>"
+                          + "<div class='day-btn' id='day-4' onclick='selectDay(4)'>Пт</div>"
+                          + "<div class='day-btn' id='day-5' onclick='selectDay(5)'>Сб</div>"
+                          + "</div>"
+                          + "<div id='lessons-container'></div></div>"
+                          
+                          + "<div id='homework' class='hidden'>"
+                          + "<h2>Домашка и Оценки</h2>"
                           + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Добавить</button></div>"
                           + "<div id='hw-list'></div></div>"
+                          
                           + "<script>"
                           
                           // --- ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ---
                           + "function showTab(tabId, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); document.getElementById('schedule').classList.add('hidden'); document.getElementById('homework').classList.add('hidden'); document.getElementById(tabId).classList.remove('hidden'); }"
                           
-                          // --- РАСПИСАНИЕ ---
-                          + "let schedule = JSON.parse(localStorage.getItem('schedule'));"
-                          + "if(!schedule || schedule.length === 0) { schedule = Array.from({length: 10}, () => ({start: '', end: '', subject: ''})); }"
-                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; schedule.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:18px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало (ЧЧ:ММ)' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец (ЧЧ:ММ)' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
-                          + "function updateSchedule(i) { schedule[i].start = document.getElementById('s-'+i).value; schedule[i].end = document.getElementById('e-'+i).value; schedule[i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('schedule', JSON.stringify(schedule)); }"
+                          // --- РАСПИСАНИЕ (МУЛЬТИДНЕВНОЕ) ---
+                          + "let currentDay = 0;"
+                          + "let allSchedules = JSON.parse(localStorage.getItem('allSchedules')) || {};"
+                          + "const daysNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];"
                           
-                          // --- ДОМАШКА ---
+                          + "function initDay(day) { if(!allSchedules[day] || allSchedules[day].length === 0) { allSchedules[day] = Array.from({length: 10}, () => ({start: '', end: '', subject: ''})); } }"
+                          + "for(let i=0; i<6; i++) initDay(i);"
+                          
+                          + "function selectDay(day) { currentDay = day; for(let i=0; i<6; i++) { document.getElementById('day-'+i).classList.remove('active'); } document.getElementById('day-'+day).classList.add('active'); renderSchedule(); }"
+                          
+                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; const sched = allSchedules[currentDay]; sched.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:18px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало (ЧЧ:ММ)' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец (ЧЧ:ММ)' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
+                          
+                          + "function updateSchedule(i) { allSchedules[currentDay][i].start = document.getElementById('s-'+i).value; allSchedules[currentDay][i].end = document.getElementById('e-'+i).value; allSchedules[currentDay][i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('allSchedules', JSON.stringify(allSchedules)); }"
+                          
+                          // --- ДОМАШКА С ЦВЕТАМИ ---
                           + "let hwList = JSON.parse(localStorage.getItem('hwList')) || [];"
-                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { l.innerHTML += `<div class='card'><b style='color:#90CAF9;font-size:20px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:#EF9A9A;float:right;font-size:18px;\">Оценка: '+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;font-size:16px;color:#A8B0BC;'>${h.task}</span></div>`; }); }"
+                          
+                          + "function getGradeColor(grade) {"
+                          + "  const g = parseInt(grade);"
+                          + "  if(g === 1 || g === 2) return '#EF5350';"
+                          + "  if(g === 3) return '#FFA726';"
+                          + "  if(g === 4) return '#FFEE58';"
+                          + "  if(g === 5) return '#66BB6A';"
+                          + "  return '#A8B0BC';"
+                          + "}"
+                          
+                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card'><b style='color:#90CAF9;font-size:20px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;font-size:22px;font-weight:bold;\">Оценка: '+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;font-size:16px;color:#A8B0BC;'>${h.task}</span></div>`; }); }"
+                          
                           + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
                           
                           // --- ЗАПУСК ---
-                          + "renderSchedule(); renderHomework();"
+                          + "selectDay(0); renderHomework();"
                           + "</script></body></html>";
 
                   webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
