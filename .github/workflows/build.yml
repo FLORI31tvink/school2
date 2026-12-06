@@ -19,12 +19,8 @@ jobs:
 
       - name: Create project files
         run: |
-          mkdir -p app/src/main/java/com/example/schooldiary/ui/theme
-          mkdir -p app/src/main/java/com/example/schooldiary/widget
-          mkdir -p app/src/main/res/drawable
-          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/java/com/example/schooldiary
           mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/xml
 
           cat <<'EOF' > settings.gradle.kts
           pluginManagement {
@@ -47,8 +43,8 @@ jobs:
 
           cat <<'EOF' > build.gradle.kts
           plugins {
-              id("com.android.application") version "8.5.0" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+              id("com.android.application") version "8.2.0" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.0" apply false
           }
           EOF
 
@@ -67,28 +63,16 @@ jobs:
                   versionCode = 1
                   versionName = "1.0"
               }
-              buildTypes {
-                  release { isMinifyEnabled = false }
-              }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
                   targetCompatibility = JavaVersion.VERSION_17
               }
               kotlinOptions { jvmTarget = "17" }
-              buildFeatures { compose = true }
-              composeOptions {
-                  kotlinCompilerExtensionVersion = "1.5.14"
-              }
           }
           dependencies {
-              implementation(platform("androidx.compose:compose-bom:2024.06.00"))
-              implementation("androidx.core:core-ktx:1.13.1")
-              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
-              implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
-              implementation("androidx.activity:activity-compose:1.9.0")
-              implementation("androidx.compose.ui:ui")
-              implementation("androidx.compose.ui:ui-graphics")
-              implementation("androidx.compose.material3:material3")
+              implementation("androidx.core:core-ktx:1.12.0")
+              implementation("androidx.appcompat:appcompat:1.6.1")
+              implementation("com.google.android.material:material:1.11.0")
           }
           EOF
 
@@ -113,7 +97,7 @@ jobs:
           cat <<'EOF' > app/src/main/res/values/themes.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <style name="Theme.SchoolDiary" parent="android:Theme.Material.NoActionBar">
+              <style name="Theme.SchoolDiary" parent="Theme.MaterialComponents.DayNight.NoActionBar">
                   <item name="android:windowBackground">#0E0F12</item>
               </style>
           </resources>
@@ -122,18 +106,14 @@ jobs:
           cat <<'EOF' > app/src/main/java/com/example/schooldiary/MainActivity.kt
           package com.example.schooldiary
           import android.os.Bundle
-          import androidx.activity.ComponentActivity
-          import androidx.activity.compose.setContent
-          import androidx.compose.material3.Text
-          import androidx.compose.material3.MaterialTheme
-          class MainActivity : ComponentActivity() {
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+          class MainActivity : AppCompatActivity() {
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  setContent {
-                      MaterialTheme {
-                          Text("Приложение Школьный Дневник собирается!")
-                      }
-                  }
+                  val textView = TextView(this)
+                  textView.text = "Школьный Дневник собирается!"
+                  setContentView(textView)
               }
           }
           EOF
@@ -141,15 +121,15 @@ jobs:
       - name: Generate Gradle Wrapper
         run: |
           mkdir -p gradle/wrapper
-          curl -L -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.10.0/gradle/wrapper/gradle-wrapper.jar
+          curl -L -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradle/wrapper/gradle-wrapper.jar
           cat <<'EOF' > gradle/wrapper/gradle-wrapper.properties
           distributionBase=GRADLE_USER_HOME
           distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.10-bin.zip
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.2-bin.zip
           zipStoreBase=GRADLE_USER_HOME
           zipStorePath=wrapper/dists
           EOF
-          curl -L -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.10.0/gradlew
+          curl -L -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradlew
           chmod +x gradlew
 
       - name: Build Debug APK
