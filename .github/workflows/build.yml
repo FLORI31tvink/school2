@@ -57,6 +57,8 @@ jobs:
           import android.os.Bundle;
           import android.text.InputType;
           import android.view.Gravity;
+          import android.view.MotionEvent;
+          import android.view.View;
           import android.view.ViewGroup;
           import android.widget.Button;
           import android.widget.EditText;
@@ -70,12 +72,14 @@ jobs:
           public class MainActivity extends Activity {
               private SharedPreferences prefs;
               private LinearLayout mainContainer;
+              private LinearLayout contentContainer;
               private int currentTab = 0;
               private int currentDay = 0;
 
               private int colorText = Color.WHITE;
               private int colorAccent = Color.parseColor("#BB86FC");
               private int colorSub = Color.parseColor("#AAAAAA");
+              private int colorBg = Color.parseColor("#12101F"); // Оптимизированный статичный фон
 
               private GradientDrawable bgGlassCard;
               private GradientDrawable bgGlassInput;
@@ -93,11 +97,7 @@ jobs:
                   initGlassBackgrounds();
                   
                   ScrollView scrollView = new ScrollView(this);
-                  GradientDrawable bgGradient = new GradientDrawable(
-                          GradientDrawable.Orientation.TL_BR,
-                          new int[]{Color.parseColor("#0F0C29"), Color.parseColor("#302B63"), Color.parseColor("#24243E")}
-                  );
-                  scrollView.setBackground(bgGradient);
+                  scrollView.setBackgroundColor(colorBg);
                   
                   mainContainer = new LinearLayout(this);
                   mainContainer.setOrientation(LinearLayout.VERTICAL);
@@ -106,7 +106,12 @@ jobs:
                   scrollView.addView(mainContainer);
                   setContentView(scrollView);
                   
-                  renderUI();
+                  buildTabs();
+                  contentContainer = new LinearLayout(this);
+                  contentContainer.setOrientation(LinearLayout.VERTICAL);
+                  mainContainer.addView(contentContainer);
+                  
+                  switchTab(0);
               }
 
               private void initGlassBackgrounds() {
@@ -142,9 +147,7 @@ jobs:
                   bgGlassDayInactive.setCornerRadius(15f);
               }
 
-              private void renderUI() {
-                  mainContainer.removeAllViews();
-
+              private void buildTabs() {
                   LinearLayout tabLayout = new LinearLayout(this);
                   tabLayout.setOrientation(LinearLayout.HORIZONTAL);
                   tabLayout.setPadding(0, 0, 0, 30);
@@ -155,12 +158,6 @@ jobs:
                   tabLayout.addView(tab1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
                   tabLayout.addView(tab2, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
                   mainContainer.addView(tabLayout);
-
-                  if (currentTab == 0) {
-                      renderSchedule();
-                  } else {
-                      renderHomework();
-                  }
               }
 
               private TextView createTabButton(String text, int tabIndex) {
@@ -171,20 +168,55 @@ jobs:
                   tv.setPadding(0, 25, 0, 25);
                   tv.setTextColor(currentTab == tabIndex ? Color.BLACK : colorText);
                   tv.setBackground(currentTab == tabIndex ? bgGlassTabActive : bgGlassTabInactive);
+                  
+                  tv.setOnTouchListener((v, event) -> {
+                      if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                          v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(100).start();
+                      } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                          v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                      }
+                      return false;
+                  });
+
                   tv.setOnClickListener(v -> {
-                      currentTab = tabIndex;
-                      renderUI();
+                      if (currentTab != tabIndex) {
+                          switchTab(tabIndex);
+                      }
                   });
                   return tv;
               }
 
-              private void renderSchedule() {
+              private void switchTab(int tabIndex) {
+                  currentTab = tabIndex;
+                  
+                  // Обновляем цвета вкладок
+                  LinearLayout tabLayout = (LinearLayout) mainContainer.getChildAt(0);
+                  for (int i = 0; i < tabLayout.getChildCount(); i++) {
+                      TextView tab = (TextView) tabLayout.getChildAt(i);
+                      tab.setTextColor(i == currentTab ? Color.BLACK : colorText);
+                      tab.setBackground(i == currentTab ? bgGlassTabActive : bgGlassTabInactive);
+                  }
+
+                  // Очищаем контент
+                  contentContainer.removeAllViews();
+                  
+                  // Добавляем новый контент с плавной анимацией появления
+                  View newContent = currentTab == 0 ? renderSchedule() : renderHomework();
+                  newContent.setAlpha(0f);
+                  newContent.animate().alpha(1f).setDuration(250).start();
+                  contentContainer.addView(newContent);
+              }
+
+              private LinearLayout renderSchedule() {
+                  LinearLayout container = new LinearLayout(this);
+                  container.setOrientation(LinearLayout.VERTICAL);
+
                   TextView title = new TextView(this);
                   title.setText("Расписание");
                   title.setTextSize(24);
                   title.setTextColor(colorText);
                   title.setPadding(0, 0, 0, 30);
-                  mainContainer.addView(title);
+                  container.addView(title);
 
                   LinearLayout daysLayout = new LinearLayout(this);
                   daysLayout.setOrientation(LinearLayout.HORIZONTAL);
@@ -204,13 +236,24 @@ jobs:
                       LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
                       params.setMargins(8, 0, 8, 0);
                       
+                      dayTv.setOnTouchListener((v, event) -> {
+                          if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                              v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(100).start();
+                          } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                              v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                          }
+                          return false;
+                      });
+
                       dayTv.setOnClickListener(v -> {
-                          currentDay = dayIdx;
-                          renderUI();
+                          if (currentDay != dayIdx) {
+                              currentDay = dayIdx;
+                              switchTab(0); // Перерисовываем расписание
+                          }
                       });
                       daysLayout.addView(dayTv, params);
                   }
-                  mainContainer.addView(daysLayout);
+                  container.addView(daysLayout);
 
                   JSONArray daySchedule = getScheduleForDay(currentDay);
 
@@ -237,8 +280,9 @@ jobs:
                       card.addView(etEnd);
                       card.addView(etSub);
                       
-                      mainContainer.addView(card, cardParams);
+                      container.addView(card, cardParams);
                   }
+                  return container;
               }
 
               private EditText createInput(String hint, int lessonIndex, int field, JSONArray daySchedule) {
@@ -267,13 +311,16 @@ jobs:
                   return et;
               }
 
-              private void renderHomework() {
+              private LinearLayout renderHomework() {
+                  LinearLayout container = new LinearLayout(this);
+                  container.setOrientation(LinearLayout.VERTICAL);
+
                   TextView title = new TextView(this);
                   title.setText("Домашка и Оценки");
                   title.setTextSize(24);
                   title.setTextColor(colorText);
                   title.setPadding(0, 0, 0, 30);
-                  mainContainer.addView(title);
+                  container.addView(title);
 
                   LinearLayout form = new LinearLayout(this);
                   form.setOrientation(LinearLayout.VERTICAL);
@@ -295,6 +342,15 @@ jobs:
                   btnAdd.setTextColor(Color.WHITE);
                   btnAdd.setTextSize(16);
                   
+                  btnAdd.setOnTouchListener((v, event) -> {
+                      if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                          v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(100).start();
+                      } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
+                          v.animate().scaleX(1f).scaleY(1f).setDuration(100).start();
+                      }
+                      return false;
+                  });
+
                   form.addView(etSubject);
                   form.addView(etTask);
                   form.addView(etGrade);
@@ -302,7 +358,7 @@ jobs:
                   
                   LinearLayout.LayoutParams formParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                   formParams.setMargins(0, 0, 0, 30);
-                  mainContainer.addView(form, formParams);
+                  container.addView(form, formParams);
 
                   LinearLayout listContainer = new LinearLayout(this);
                   listContainer.setOrientation(LinearLayout.VERTICAL);
@@ -314,7 +370,7 @@ jobs:
                       if(!sub.isEmpty() && !task.isEmpty()) {
                           saveHomework(sub, task, grade);
                           etSubject.setText(""); etTask.setText(""); etGrade.setText("");
-                          renderUI();
+                          switchTab(1); // Перерисовываем список
                       }
                   });
 
@@ -345,7 +401,8 @@ jobs:
                           listContainer.addView(hwCard, lp);
                       } catch (Exception e) {}
                   }
-                  mainContainer.addView(listContainer);
+                  container.addView(listContainer);
+                  return container;
               }
 
               private int getGradeColor(String grade) {
