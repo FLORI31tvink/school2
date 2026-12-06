@@ -1,4 +1,4 @@
-name: Build WebView APK
+name: Build APK
 
 on:
   push:
@@ -22,12 +22,11 @@ jobs:
         with:
           packages: 'platforms;android-34 build-tools;34.0.0'
 
-      - name: Create project files
+      - name: Create files
         run: |
           mkdir -p app/src/main/java/com/example/schooldiary
           mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/assets
-
+          
           cat <<'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -53,7 +52,7 @@ jobs:
           import android.os.Bundle;
           import android.webkit.WebView;
           import android.webkit.WebSettings;
-          import android.webkit.WebViewClient;
+          
           public class MainActivity extends Activity {
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -62,153 +61,70 @@ jobs:
                   WebSettings webSettings = webView.getSettings();
                   webSettings.setJavaScriptEnabled(true);
                   webSettings.setDomStorageEnabled(true);
-                  webView.setWebViewClient(new WebViewClient());
-                  webView.loadUrl("file:///android_asset/index.html");
+                  
+                  String html = "<!DOCTYPE html><html lang='ru'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><style>"
+                          + "body { background-color: #0E0F12; color: #F5F7FA; font-family: sans-serif; margin: 0; padding: 20px; }"
+                          + "h2 { color: #64B5F6; margin-bottom: 10px; }"
+                          + ".card { background: #17191E; padding: 15px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #2C313C; }"
+                          + "input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 8px; border-radius: 5px; width: 100%; margin-bottom: 8px; box-sizing: border-box; }"
+                          + "button { background: #64B5F6; color: #000; border: none; padding: 10px; border-radius: 5px; width: 100%; font-weight: bold; margin-top: 10px; }"
+                          + ".tabs { display: flex; margin-bottom: 20px; }"
+                          + ".tab { flex: 1; text-align: center; padding: 10px; background: #20242C; border-radius: 5px; margin: 0 5px; }"
+                          + ".tab.active { background: #64B5F6; color: #000; }"
+                          + ".hidden { display: none; }"
+                          + "</style></head><body>"
+                          + "<div class='tabs'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
+                          + "<div id='schedule'><h2>Расписание и Звонки</h2><div id='lessons-container'></div></div>"
+                          + "<div id='homework' class='hidden'><h2>Домашка и Оценки</h2>"
+                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Сохранить</button></div>"
+                          + "<div id='hw-list'></div></div>"
+                          + "<script>"
+                          + "function showTab(tabId, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); document.getElementById('schedule').classList.add('hidden'); document.getElementById('homework').classList.add('hidden'); document.getElementById(tabId).classList.remove('hidden'); if(tabId === 'schedule') renderSchedule(); if(tabId === 'homework') renderHomework(); }"
+                          + "let schedule = JSON.parse(localStorage.getItem('schedule')) || Array.from({length: 10}, (_, i) => ({id: i, start: '', end: '', subject: ''}));"
+                          + "function renderSchedule() { const container = document.getElementById('lessons-container'); container.innerHTML = ''; schedule.forEach((lesson, index) => { container.innerHTML += `<div class='card'><div style='margin-bottom: 5px; color: #90CAF9;'>Урок ${index + 1}</div><input type='text' placeholder='Начало (ЧЧ:ММ)' value='${lesson.start}' onchange='updateLesson(${index}, \"start\", this.value)'><input type='text' placeholder='Конец (ЧЧ:ММ)' value='${lesson.end}' onchange='updateLesson(${index}, \"end\", this.value)'><input type='text' placeholder='Предмет' value='${lesson.subject}' onchange='updateLesson(${index}, \"subject\", this.value)'></div>`; }); }"
+                          + "function updateLesson(index, field, value) { schedule[index][field] = value; localStorage.setItem('schedule', JSON.stringify(schedule)); }"
+                          + "let homework = JSON.parse(localStorage.getItem('homework')) || [];"
+                          + "function saveHomework() { const subject = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(subject && task) { homework.push({subject, task, grade}); localStorage.setItem('homework', JSON.stringify(homework)); document.getElementById('hw-subject').value = ''; document.getElementById('hw-task').value = ''; document.getElementById('hw-grade').value = ''; renderHomework(); } }"
+                          + "function renderHomework() { const list = document.getElementById('hw-list'); list.innerHTML = ''; homework.forEach((hw, index) => { list.innerHTML += `<div class='card'><b style='color: #90CAF9;'>${hw.subject}</b> ${hw.grade ? '(Оценка: ' + hw.grade + ')' : ''}<br><span>${hw.task}</span></div>`; }); }"
+                          + "renderSchedule(); renderHomework();"
+                          + "</script></body></html>";
+
+                  webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
                   setContentView(webView);
               }
           }
           EOF
 
-          cat <<'EOF' > app/src/main/assets/index.html
-          <!DOCTYPE html>
-          <html lang="ru">
-          <head>
-              <meta charset="UTF-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <title>Школьный Дневник</title>
-              <style>
-                  body { background-color: #0E0F12; color: #F5F7FA; font-family: sans-serif; margin: 0; padding: 20px; }
-                  h2 { color: #64B5F6; margin-bottom: 10px; }
-                  .card { background: #17191E; padding: 15px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #2C313C; }
-                  input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 8px; border-radius: 5px; width: 100%; margin-bottom: 8px; box-sizing: border-box; }
-                  button { background: #64B5F6; color: #000; border: none; padding: 10px; border-radius: 5px; width: 100%; font-weight: bold; margin-top: 10px; }
-                  .tabs { display: flex; margin-bottom: 20px; }
-                  .tab { flex: 1; text-align: center; padding: 10px; background: #20242C; border-radius: 5px; margin: 0 5px; }
-                  .tab.active { background: #64B5F6; color: #000; }
-                  .hidden { display: none; }
-              </style>
-          </head>
-          <body>
-              <div class="tabs">
-                  <div class="tab active" onclick="showTab('schedule', this)">Расписание</div>
-                  <div class="tab" onclick="showTab('homework', this)">Домашка</div>
-              </div>
-
-              <div id="schedule">
-                  <h2>Расписание и Звонки</h2>
-                  <div id="lessons-container"></div>
-              </div>
-
-              <div id="homework" class="hidden">
-                  <h2>Домашка и Оценки</h2>
-                  <div class="card">
-                      <input type="text" id="hw-subject" placeholder="Предмет (например: Математика)">
-                      <input type="text" id="hw-task" placeholder="Задание">
-                      <input type="number" id="hw-grade" placeholder="Оценка (1-5)">
-                      <button onclick="saveHomework()">Сохранить</button>
-                  </div>
-                  <div id="hw-list"></div>
-              </div>
-
-              <script>
-                  function showTab(tabId, el) {
-                      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-                      el.classList.add('active');
-                      document.getElementById('schedule').classList.add('hidden');
-                      document.getElementById('homework').classList.add('hidden');
-                      document.getElementById(tabId).classList.remove('hidden');
-                      if(tabId === 'schedule') renderSchedule();
-                      if(tabId === 'homework') renderHomework();
-                  }
-
-                  let schedule = JSON.parse(localStorage.getItem('schedule')) || Array.from({length: 10}, (_, i) => ({id: i, start: '', end: '', subject: ''}));
-                  
-                  function renderSchedule() {
-                      const container = document.getElementById('lessons-container');
-                      container.innerHTML = '';
-                      schedule.forEach((lesson, index) => {
-                          container.innerHTML += `
-                              <div class="card">
-                                  <div style="margin-bottom: 5px; color: #90CAF9;">Урок ${index + 1}</div>
-                                  <input type="text" placeholder="Начало (ЧЧ:ММ)" value="${lesson.start}" onchange="updateLesson(${index}, 'start', this.value)">
-                                  <input type="text" placeholder="Конец (ЧЧ:ММ)" value="${lesson.end}" onchange="updateLesson(${index}, 'end', this.value)">
-                                  <input type="text" placeholder="Предмет" value="${lesson.subject}" onchange="updateLesson(${index}, 'subject', this.value)">
-                              </div>
-                          `;
-                      });
-                  }
-
-                  function updateLesson(index, field, value) {
-                      schedule[index][field] = value;
-                      localStorage.setItem('schedule', JSON.stringify(schedule));
-                  }
-
-                  let homework = JSON.parse(localStorage.getItem('homework')) || [];
-
-                  function saveHomework() {
-                      const subject = document.getElementById('hw-subject').value;
-                      const task = document.getElementById('hw-task').value;
-                      const grade = document.getElementById('hw-grade').value;
-                      if(subject && task) {
-                          homework.push({subject, task, grade});
-                          localStorage.setItem('homework', JSON.stringify(homework));
-                          document.getElementById('hw-subject').value = '';
-                          document.getElementById('hw-task').value = '';
-                          document.getElementById('hw-grade').value = '';
-                          renderHomework();
-                      }
-                  }
-
-                  function renderHomework() {
-                      const list = document.getElementById('hw-list');
-                      list.innerHTML = '';
-                      homework.forEach((hw, index) => {
-                          list.innerHTML += `
-                              <div class="card">
-                                  <b style="color: #90CAF9;">${hw.subject}</b> ${hw.grade ? '(Оценка: ' + hw.grade + ')' : ''}<br>
-                                  <span>${hw.task}</span>
-                              </div>
-                          `;
-                      });
-                  }
-
-                  renderSchedule();
-                  renderHomework();
-              </script>
-          </body>
-          </html>
-          EOF
-
-      - name: Build APK with AAPT2 and D8
+      - name: Build APK
         run: |
           BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
           PLATFORM=$ANDROID_HOME/platforms/android-34
-
-          # Компиляция ресурсов
+          
           $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
           $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
-
-          # Компиляция Java
+          
           mkdir -p obj
           javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.java app/src/main/java/com/example/schooldiary/MainActivity.java
-
-          # D8
+          
           $BUILD_TOOLS/d8 --output . --lib $PLATFORM/android.jar obj/com/example/schooldiary/*.class
-
-          # Паковка APK
+          
           cd obj && zip -r ../classes.jar com/ && cd ..
           $BUILD_TOOLS/aapt2 link -o app.unaligned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml compiled_res.zip
           
-          # ИСПРАВЛЕННАЯ УПАКОВКА АССЕТОВ
-          # Создаем правильную структуру папок внутри zip
-          mkdir -p assets
-          cp app/src/main/assets/index.html assets/
-          zip -r app.unaligned.apk assets/
           zip -j app.unaligned.apk classes.dex
-
-          # Подпись
+          
           $BUILD_TOOLS/zipalign -v 4 app.unaligned.apk app.aligned.apk
+          
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          
+          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolDiary-APK
+          path: app-debug.apk
+          size 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
 
       - name: Upload APK
