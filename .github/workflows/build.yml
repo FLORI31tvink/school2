@@ -137,7 +137,6 @@ jobs:
               }
 
               private void renderSchedule() {
-                  // Заголовок
                   TextView title = new TextView(this);
                   title.setText("Расписание");
                   title.setTextSize(24);
@@ -145,7 +144,6 @@ jobs:
                   title.setPadding(0, 0, 0, 20);
                   mainContainer.addView(title);
 
-                  // Кнопки дней
                   LinearLayout daysLayout = new LinearLayout(this);
                   daysLayout.setOrientation(LinearLayout.HORIZONTAL);
                   daysLayout.setPadding(0, 0, 0, 20);
@@ -172,7 +170,6 @@ jobs:
                   }
                   mainContainer.addView(daysLayout);
 
-                  // Загрузка данных
                   JSONArray daySchedule = getScheduleForDay(currentDay);
 
                   for (int i = 0; i < 10; i++) {
@@ -232,7 +229,6 @@ jobs:
                   title.setPadding(0, 0, 0, 20);
                   mainContainer.addView(title);
 
-                  // Форма добавления
                   LinearLayout form = new LinearLayout(this);
                   form.setOrientation(LinearLayout.VERTICAL);
                   form.setBackgroundColor(colorCard);
@@ -253,7 +249,6 @@ jobs:
                   form.addView(btnAdd);
                   mainContainer.addView(form);
 
-                  // Список домашки
                   LinearLayout listContainer = new LinearLayout(this);
                   listContainer.setOrientation(LinearLayout.VERTICAL);
                   listContainer.setPadding(0, 20, 0, 0);
@@ -316,9 +311,11 @@ jobs:
                   } catch (Exception e) {
                       JSONArray arr = new JSONArray();
                       for (int i = 0; i < 10; i++) {
-                          JSONObject obj = new JSONObject();
-                          obj.put("start", ""); obj.put("end", ""); obj.put("sub", "");
-                          arr.put(obj);
+                          try {
+                              JSONObject obj = new JSONObject();
+                              obj.put("start", ""); obj.put("end", ""); obj.put("sub", "");
+                              arr.put(obj);
+                          } catch (Exception ex) {}
                       }
                       return arr;
                   }
