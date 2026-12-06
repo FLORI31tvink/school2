@@ -65,30 +65,28 @@ jobs:
                   webSettings.setDomStorageEnabled(true);
                   webSettings.setDatabaseEnabled(true);
                   webSettings.setAllowFileAccess(true);
-                  webSettings.setAllowContentAccess(true);
-                  webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
                   
-                  // ВОТ ЗДЕСЬ ФИКС ПРОКРУТКИ
+                  // ФИКС МАСШТАБА (Чтобы не было гигантизма)
                   webSettings.setUseWideViewPort(true);
                   webSettings.setLoadWithOverviewMode(true);
-                  webSettings.setSupportZoom(true);
+                  webSettings.setSupportZoom(false); 
                   webSettings.setBuiltInZoomControls(false);
-                  webSettings.setDisplayZoomControls(false);
+                  webSettings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
                   
                   webView.setWebChromeClient(new WebChromeClient());
                   
                   String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
-                          + "html, body { width: 100%; margin: 0; padding: 0; overflow-x: hidden; }" // Убрали зум
-                          + "* { box-sizing: border-box; font-family: sans-serif; }"
-                          + "body { background-color: #0E0F12; color: #F5F7FA; padding: 15px; }"
-                          + "h2 { color: #64B5F6; margin-bottom: 15px; font-size: 20px; }"
-                          + ".card { background: #17191E; padding: 12px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #2C313C; display: flex; flex-direction: column; }"
-                          + "input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 10px; border-radius: 5px; width: 100%; margin-bottom: 6px; font-size: 14px; }"
-                          + "button { background: #64B5F6; color: #000; border: none; padding: 12px; border-radius: 5px; width: 100%; font-weight: bold; font-size: 14px; margin-top: 10px; margin-bottom: 15px; }"
-                          + ".tabs { display: flex; margin-bottom: 15px; gap: 8px; }"
-                          + ".tab { flex: 1; text-align: center; padding: 12px; background: #20242C; border-radius: 8px; font-weight: bold; color: #A8B0BC; font-size: 14px; cursor: pointer; }"
+                          + "html { font-size: 14px; }"
+                          + "body { background-color: #0E0F12; color: #F5F7FA; margin: 0; padding: 10px; font-family: sans-serif; width: 100vw; overflow-x: hidden; }"
+                          + "* { box-sizing: border-box; }"
+                          + "h2 { color: #64B5F6; margin-bottom: 10px; font-size: 1.2rem; }"
+                          + ".card { background: #17191E; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #2C313C; }"
+                          + "input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 8px; border-radius: 5px; width: 100%; margin-bottom: 6px; font-size: 1rem; }"
+                          + "button { background: #64B5F6; color: #000; border: none; padding: 10px; border-radius: 5px; width: 100%; font-weight: bold; font-size: 1rem; margin-top: 10px; }"
+                          + ".tabs { display: flex; margin-bottom: 10px; gap: 5px; }"
+                          + ".tab { flex: 1; text-align: center; padding: 10px; background: #20242C; border-radius: 5px; font-weight: bold; color: #A8B0BC; font-size: 0.9rem; }"
                           + ".tab.active { background: #64B5F6; color: #000; }"
-                          + ".day-btn { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 8px; border-radius: 5px; flex: 1; text-align: center; font-weight: bold; cursor: pointer; font-size: 12px; }"
+                          + ".day-btn { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 8px; border-radius: 5px; flex: 1; text-align: center; font-weight: bold; font-size: 0.9rem; }"
                           + ".day-btn.active { background: #64B5F6; color: #000; }"
                           + ".hidden { display: none; }"
                           + "</style></head><body>"
@@ -97,7 +95,7 @@ jobs:
                           
                           + "<div id='schedule'>"
                           + "<h2>Расписание и Звонки</h2>"
-                          + "<div style='display: flex; gap: 5px; margin-bottom: 15px; flex-wrap: wrap;'>"
+                          + "<div style='display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap;'>"
                           + "<div class='day-btn active' id='day-0' onclick='selectDay(0)'>Пн</div>"
                           + "<div class='day-btn' id='day-1' onclick='selectDay(1)'>Вт</div>"
                           + "<div class='day-btn' id='day-2' onclick='selectDay(2)'>Ср</div>"
@@ -124,7 +122,7 @@ jobs:
                           
                           + "function selectDay(day) { currentDay = day; for(let i=0; i<6; i++) { document.getElementById('day-'+i).classList.remove('active'); } document.getElementById('day-'+day).classList.add('active'); renderSchedule(); }"
                           
-                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; const sched = allSchedules[currentDay]; sched.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:14px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
+                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; const sched = allSchedules[currentDay]; sched.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
                           
                           + "function updateSchedule(i) { allSchedules[currentDay][i].start = document.getElementById('s-'+i).value; allSchedules[currentDay][i].end = document.getElementById('e-'+i).value; allSchedules[currentDay][i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('allSchedules', JSON.stringify(allSchedules)); }"
                           
@@ -139,7 +137,7 @@ jobs:
                           + "  return '#A8B0BC';"
                           + "}"
                           
-                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card'><b style='color:#90CAF9;font-size:16px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;font-size:18px;font-weight:bold;\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;font-size:14px;color:#A8B0BC;'>${h.task}</span></div>`; }); }"
+                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card'><b style='color:#90CAF9;'>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;font-weight:bold;\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;color:#A8B0BC;'>${h.task}</span></div>`; }); }"
                           
                           + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
                           
