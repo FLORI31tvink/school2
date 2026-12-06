@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Native APK
 
 on:
   push:
@@ -48,104 +48,306 @@ jobs:
 
           cat <<'EOF' > app/src/main/java/com/example/schooldiary/MainActivity.java
           package com.example.schooldiary;
+
           import android.app.Activity;
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
           import android.os.Bundle;
-          import android.webkit.WebView;
-          import android.webkit.WebSettings;
-          import android.webkit.WebChromeClient;
-          
+          import android.text.InputType;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
           public class MainActivity extends Activity {
+              private SharedPreferences prefs;
+              private LinearLayout mainContainer;
+              private int currentTab = 0; // 0 - Расписание, 1 - Домашка
+              private int currentDay = 0; // 0 - Пн, ..., 5 - Сб
+
+              private int colorBg = Color.parseColor("#121212");
+              private int colorCard = Color.parseColor("#1E1E1E");
+              private int colorText = Color.parseColor("#FFFFFF");
+              private int colorAccent = Color.parseColor("#BB86FC");
+              private int colorSub = Color.parseColor("#888888");
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  WebView webView = new WebView(this);
-                  WebSettings webSettings = webView.getSettings();
+                  prefs = getSharedPreferences("DiaryPrefs", Context.MODE_PRIVATE);
                   
-                  webSettings.setJavaScriptEnabled(true);
-                  webSettings.setDomStorageEnabled(true);
-                  webSettings.setDatabaseEnabled(true);
-                  webSettings.setAllowFileAccess(true);
-                  webSettings.setUseWideViewPort(true);
-                  webSettings.setLoadWithOverviewMode(true);
-                  webSettings.setSupportZoom(false);
-                  webSettings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
+                  ScrollView scrollView = new ScrollView(this);
+                  scrollView.setBackgroundColor(colorBg);
                   
-                  webView.setLayerType(WebView.LAYER_TYPE_HARDWARE, null);
-                  webView.setWebChromeClient(new WebChromeClient());
+                  mainContainer = new LinearLayout(this);
+                  mainContainer.setOrientation(LinearLayout.VERTICAL);
+                  mainContainer.setPadding(30, 30, 30, 30);
                   
-                  String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
-                          + "html, body { width: 100%; margin: 0; padding: 0; background-color: #121212; color: #FFFFFF; font-family: Arial, sans-serif; }"
-                          + "* { box-sizing: border-box; }"
-                          + ".app-container { padding: 10px; }"
-                          
-                          // САМЫЙ ПРОСТОЙ ДИЗАЙН (ПЛОСКИЙ)
-                          + "h2 { margin-bottom: 10px; font-size: 20px; font-weight: normal; color: #BB86FC; }"
-                          + ".card { background-color: #1E1E1E; padding: 10px; margin-bottom: 10px; border-radius: 4px; border: 1px solid #333333; }"
-                          + "input { background-color: #2C2C2C; color: #FFFFFF; border: 1px solid #444444; padding: 10px; width: 100%; margin-bottom: 8px; border-radius: 4px; font-size: 16px; }"
-                          + "button { background-color: #BB86FC; color: #000000; border: none; padding: 12px; width: 100%; font-weight: bold; font-size: 16px; margin-top: 5px; border-radius: 4px; }"
-                          + ".tabs { display: flex; margin-bottom: 10px; border-bottom: 1px solid #333333; }"
-                          + ".tab { flex: 1; text-align: center; padding: 12px; color: #888888; font-weight: bold; font-size: 16px; }"
-                          + ".tab.active { color: #BB86FC; border-bottom: 2px solid #BB86FC; }"
-                          + ".day-btn { background-color: #1E1E1E; color: #888888; border: 1px solid #333333; padding: 8px; flex: 1; text-align: center; font-weight: bold; font-size: 14px; border-radius: 4px; }"
-                          + ".day-btn.active { background-color: #333333; color: #BB86FC; border-color: #BB86FC; }"
-                          + ".hidden { display: none; }"
-                          + "</style></head><body><div class='app-container'>"
-                          
-                          + "<div class='tabs'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
-                          
-                          + "<div id='schedule'>"
-                          + "<h2>Расписание</h2>"
-                          + "<div style='display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap;'>"
-                          + "<div class='day-btn active' id='day-0' onclick='selectDay(0)'>Пн</div>"
-                          + "<div class='day-btn' id='day-1' onclick='selectDay(1)'>Вт</div>"
-                          + "<div class='day-btn' id='day-2' onclick='selectDay(2)'>Ср</div>"
-                          + "<div class='day-btn' id='day-3' onclick='selectDay(3)'>Чт</div>"
-                          + "<div class='day-btn' id='day-4' onclick='selectDay(4)'>Пт</div>"
-                          + "<div class='day-btn' id='day-5' onclick='selectDay(5)'>Сб</div>"
-                          + "</div>"
-                          + "<div id='lessons-container'></div></div>"
-                          
-                          + "<div id='homework' class='hidden'>"
-                          + "<h2>Домашка и Оценки</h2>"
-                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Добавить</button></div>"
-                          + "<div id='hw-list'></div></div>"
-                          
-                          + "</div><script>"
-                          
-                          + "function showTab(tabId, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); document.getElementById('schedule').classList.add('hidden'); document.getElementById('homework').classList.add('hidden'); document.getElementById(tabId).classList.remove('hidden'); }"
-                          
-                          + "let currentDay = 0;"
-                          + "let allSchedules = JSON.parse(localStorage.getItem('allSchedules')) || {};"
-                          
-                          + "function initDay(day) { if(!allSchedules[day] || allSchedules[day].length === 0) { allSchedules[day] = Array.from({length: 10}, () => ({start: '', end: '', subject: ''})); } }"
-                          + "for(let i=0; i<6; i++) initDay(i);"
-                          
-                          + "function selectDay(day) { currentDay = day; for(let i=0; i<6; i++) { document.getElementById('day-'+i).classList.remove('active'); } document.getElementById('day-'+day).classList.add('active'); renderSchedule(); }"
-                          
-                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; const sched = allSchedules[currentDay]; sched.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#888888;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
-                          
-                          + "function updateSchedule(i) { allSchedules[currentDay][i].start = document.getElementById('s-'+i).value; allSchedules[currentDay][i].end = document.getElementById('e-'+i).value; allSchedules[currentDay][i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('allSchedules', JSON.stringify(allSchedules)); }"
-                          
-                          + "let hwList = JSON.parse(localStorage.getItem('hwList')) || [];"
-                          
-                          + "function getGradeColor(grade) {"
-                          + "  const g = parseInt(grade);"
-                          + "  if(g === 1 || g === 2) return '#CF6679';"
-                          + "  if(g === 3) return '#FFB74D';"
-                          + "  if(g === 4) return '#FFF176';"
-                          + "  if(g === 5) return '#81C784';"
-                          + "  return '#FFF';"
-                          + "}"
-                          
-                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card'><b>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;color:#888888;'>${h.task}</span></div>`; }); }"
-                          
-                          + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
-                          
-                          + "selectDay(0); renderHomework();"
-                          + "</script></body></html>";
+                  scrollView.addView(mainContainer);
+                  setContentView(scrollView);
+                  
+                  renderUI();
+              }
 
-                  webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
-                  setContentView(webView);
+              private void renderUI() {
+                  mainContainer.removeAllViews();
+
+                  // Вкладки
+                  LinearLayout tabLayout = new LinearLayout(this);
+                  tabLayout.setOrientation(LinearLayout.HORIZONTAL);
+                  tabLayout.setPadding(0, 0, 0, 30);
+                  
+                  TextView tab1 = createTabButton("Расписание", 0);
+                  TextView tab2 = createTabButton("Домашка", 1);
+                  
+                  tabLayout.addView(tab1, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  tabLayout.addView(tab2, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                  mainContainer.addView(tabLayout);
+
+                  if (currentTab == 0) {
+                      renderSchedule();
+                  } else {
+                      renderHomework();
+                  }
+              }
+
+              private TextView createTabButton(String text, int tabIndex) {
+                  TextView tv = new TextView(this);
+                  tv.setText(text);
+                  tv.setTextSize(18);
+                  tv.setGravity(Gravity.CENTER);
+                  tv.setPadding(0, 20, 0, 20);
+                  tv.setTextColor(currentTab == tabIndex ? colorAccent : colorSub);
+                  if (currentTab == tabIndex) {
+                      tv.setBackgroundColor(Color.parseColor("#2C2C2C"));
+                  }
+                  tv.setOnClickListener(v -> {
+                      currentTab = tabIndex;
+                      renderUI();
+                  });
+                  return tv;
+              }
+
+              private void renderSchedule() {
+                  // Заголовок
+                  TextView title = new TextView(this);
+                  title.setText("Расписание");
+                  title.setTextSize(24);
+                  title.setTextColor(colorAccent);
+                  title.setPadding(0, 0, 0, 20);
+                  mainContainer.addView(title);
+
+                  // Кнопки дней
+                  LinearLayout daysLayout = new LinearLayout(this);
+                  daysLayout.setOrientation(LinearLayout.HORIZONTAL);
+                  daysLayout.setPadding(0, 0, 0, 20);
+                  String[] days = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб"};
+                  
+                  for (int i = 0; i < 6; i++) {
+                      final int dayIdx = i;
+                      TextView dayTv = new TextView(this);
+                      dayTv.setText(days[i]);
+                      dayTv.setTextSize(16);
+                      dayTv.setGravity(Gravity.CENTER);
+                      dayTv.setPadding(0, 15, 0, 15);
+                      dayTv.setTextColor(currentDay == i ? Color.WHITE : colorSub);
+                      dayTv.setBackgroundColor(currentDay == i ? colorAccent : colorCard);
+                      
+                      LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+                      params.setMargins(5, 0, 5, 0);
+                      
+                      dayTv.setOnClickListener(v -> {
+                          currentDay = dayIdx;
+                          renderUI();
+                      });
+                      daysLayout.addView(dayTv, params);
+                  }
+                  mainContainer.addView(daysLayout);
+
+                  // Загрузка данных
+                  JSONArray daySchedule = getScheduleForDay(currentDay);
+
+                  for (int i = 0; i < 10; i++) {
+                      LinearLayout card = new LinearLayout(this);
+                      card.setOrientation(LinearLayout.VERTICAL);
+                      card.setBackgroundColor(colorCard);
+                      card.setPadding(20, 20, 20, 20);
+                      LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                      cardParams.setMargins(0, 0, 0, 20);
+                      
+                      TextView lessonTitle = new TextView(this);
+                      lessonTitle.setText("Урок " + (i + 1));
+                      lessonTitle.setTextColor(colorSub);
+                      card.addView(lessonTitle);
+
+                      EditText etStart = createInput("Начало", i, 0, daySchedule);
+                      EditText etEnd = createInput("Конец", i, 1, daySchedule);
+                      EditText etSub = createInput("Предмет", i, 2, daySchedule);
+
+                      card.addView(etStart);
+                      card.addView(etEnd);
+                      card.addView(etSub);
+                      
+                      mainContainer.addView(card, cardParams);
+                  }
+              }
+
+              private EditText createInput(String hint, int lessonIndex, int field, JSONArray daySchedule) {
+                  EditText et = new EditText(this);
+                  et.setHint(hint);
+                  et.setTextColor(colorText);
+                  et.setHintTextColor(colorSub);
+                  et.setBackgroundColor(Color.parseColor("#2C2C2C"));
+                  et.setPadding(20, 20, 20, 20);
+                  LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  p.setMargins(0, 10, 0, 0);
+                  et.setLayoutParams(p);
+
+                  try {
+                      JSONObject obj = daySchedule.getJSONObject(lessonIndex);
+                      et.setText(obj.getString(field == 0 ? "start" : field == 1 ? "end" : "sub"));
+                  } catch (Exception e) {}
+
+                  et.setOnFocusChangeListener((v, hasFocus) -> {
+                      if (!hasFocus) {
+                          saveScheduleField(lessonIndex, field, et.getText().toString());
+                      }
+                  });
+                  return et;
+              }
+
+              private void renderHomework() {
+                  TextView title = new TextView(this);
+                  title.setText("Домашка и Оценки");
+                  title.setTextSize(24);
+                  title.setTextColor(colorAccent);
+                  title.setPadding(0, 0, 0, 20);
+                  mainContainer.addView(title);
+
+                  // Форма добавления
+                  LinearLayout form = new LinearLayout(this);
+                  form.setOrientation(LinearLayout.VERTICAL);
+                  form.setBackgroundColor(colorCard);
+                  form.setPadding(20, 20, 20, 20);
+                  
+                  EditText etSubject = new EditText(this); etSubject.setHint("Предмет"); etSubject.setTextColor(colorText); etSubject.setHintTextColor(colorSub);
+                  EditText etTask = new EditText(this); etTask.setHint("Задание"); etTask.setTextColor(colorText); etTask.setHintTextColor(colorSub);
+                  EditText etGrade = new EditText(this); etGrade.setHint("Оценка (1-5)"); etGrade.setTextColor(colorText); etGrade.setHintTextColor(colorSub); etGrade.setInputType(InputType.TYPE_CLASS_NUMBER);
+                  
+                  Button btnAdd = new Button(this);
+                  btnAdd.setText("Добавить");
+                  btnAdd.setBackgroundColor(colorAccent);
+                  btnAdd.setTextColor(Color.BLACK);
+                  
+                  form.addView(etSubject);
+                  form.addView(etTask);
+                  form.addView(etGrade);
+                  form.addView(btnAdd);
+                  mainContainer.addView(form);
+
+                  // Список домашки
+                  LinearLayout listContainer = new LinearLayout(this);
+                  listContainer.setOrientation(LinearLayout.VERTICAL);
+                  listContainer.setPadding(0, 20, 0, 0);
+
+                  btnAdd.setOnClickListener(v -> {
+                      String sub = etSubject.getText().toString();
+                      String task = etTask.getText().toString();
+                      String grade = etGrade.getText().toString();
+                      if(!sub.isEmpty() && !task.isEmpty()) {
+                          saveHomework(sub, task, grade);
+                          etSubject.setText(""); etTask.setText(""); etGrade.setText("");
+                          renderUI();
+                      }
+                  });
+
+                  JSONArray hwArray = getHomeworkList();
+                  for (int i = 0; i < hwArray.length(); i++) {
+                      try {
+                          JSONObject hw = hwArray.getJSONObject(i);
+                          LinearLayout hwCard = new LinearLayout(this);
+                          hwCard.setOrientation(LinearLayout.VERTICAL);
+                          hwCard.setBackgroundColor(colorCard);
+                          hwCard.setPadding(20, 20, 20, 20);
+                          LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                          lp.setMargins(0, 0, 0, 15);
+
+                          TextView subTv = new TextView(this);
+                          subTv.setText(hw.getString("subject") + (hw.getString("grade").isEmpty() ? "" : "  —  Оценка: " + hw.getString("grade")));
+                          subTv.setTextColor(getGradeColor(hw.getString("grade")));
+                          subTv.setTextSize(18);
+
+                          TextView taskTv = new TextView(this);
+                          taskTv.setText(hw.getString("task"));
+                          taskTv.setTextColor(colorSub);
+
+                          hwCard.addView(subTv);
+                          hwCard.addView(taskTv);
+                          listContainer.addView(hwCard, lp);
+                      } catch (Exception e) {}
+                  }
+                  mainContainer.addView(listContainer);
+              }
+
+              private int getGradeColor(String grade) {
+                  try {
+                      int g = Integer.parseInt(grade);
+                      if (g <= 2) return Color.parseColor("#EF5350");
+                      if (g == 3) return Color.parseColor("#FFA726");
+                      if (g == 4) return Color.parseColor("#FFF176");
+                      if (g == 5) return Color.parseColor("#81C784");
+                  } catch (Exception e) {}
+                  return colorAccent;
+              }
+
+              private JSONArray getScheduleForDay(int day) {
+                  String json = prefs.getString("schedule_" + day, "");
+                  try {
+                      if (json.isEmpty()) throw new Exception();
+                      return new JSONArray(json);
+                  } catch (Exception e) {
+                      JSONArray arr = new JSONArray();
+                      for (int i = 0; i < 10; i++) {
+                          JSONObject obj = new JSONObject();
+                          obj.put("start", ""); obj.put("end", ""); obj.put("sub", "");
+                          arr.put(obj);
+                      }
+                      return arr;
+                  }
+              }
+
+              private void saveScheduleField(int lessonIdx, int field, String value) {
+                  JSONArray arr = getScheduleForDay(currentDay);
+                  try {
+                      JSONObject obj = arr.getJSONObject(lessonIdx);
+                      obj.put(field == 0 ? "start" : field == 1 ? "end" : "sub", value);
+                      prefs.edit().putString("schedule_" + currentDay, arr.toString()).apply();
+                  } catch (Exception e) {}
+              }
+
+              private JSONArray getHomeworkList() {
+                  String json = prefs.getString("homework", "[]");
+                  try { return new JSONArray(json); } catch (Exception e) { return new JSONArray(); }
+              }
+
+              private void saveHomework(String sub, String task, String grade) {
+                  JSONArray arr = getHomeworkList();
+                  try {
+                      JSONObject obj = new JSONObject();
+                      obj.put("subject", sub);
+                      obj.put("task", task);
+                      obj.put("grade", grade);
+                      arr.put(obj);
+                      prefs.edit().putString("homework", arr.toString()).apply();
+                  } catch (Exception e) {}
               }
           }
           EOF
