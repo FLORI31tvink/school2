@@ -68,6 +68,150 @@ jobs:
                   webSettings.setAllowContentAccess(true);
                   webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
                   
+                  // ВОТ ЗДЕСЬ ФИКС ПРОКРУТКИ
+                  webSettings.setUseWideViewPort(true);
+                  webSettings.setLoadWithOverviewMode(true);
+                  webSettings.setSupportZoom(true);
+                  webSettings.setBuiltInZoomControls(false);
+                  webSettings.setDisplayZoomControls(false);
+                  
+                  webView.setWebChromeClient(new WebChromeClient());
+                  
+                  String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
+                          + "html, body { width: 100%; margin: 0; padding: 0; overflow-x: hidden; }" // Убрали зум
+                          + "* { box-sizing: border-box; font-family: sans-serif; }"
+                          + "body { background-color: #0E0F12; color: #F5F7FA; padding: 15px; }"
+                          + "h2 { color: #64B5F6; margin-bottom: 15px; font-size: 20px; }"
+                          + ".card { background: #17191E; padding: 12px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #2C313C; display: flex; flex-direction: column; }"
+                          + "input { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 10px; border-radius: 5px; width: 100%; margin-bottom: 6px; font-size: 14px; }"
+                          + "button { background: #64B5F6; color: #000; border: none; padding: 12px; border-radius: 5px; width: 100%; font-weight: bold; font-size: 14px; margin-top: 10px; margin-bottom: 15px; }"
+                          + ".tabs { display: flex; margin-bottom: 15px; gap: 8px; }"
+                          + ".tab { flex: 1; text-align: center; padding: 12px; background: #20242C; border-radius: 8px; font-weight: bold; color: #A8B0BC; font-size: 14px; cursor: pointer; }"
+                          + ".tab.active { background: #64B5F6; color: #000; }"
+                          + ".day-btn { background: #20242C; color: #FFF; border: 1px solid #2C313C; padding: 8px; border-radius: 5px; flex: 1; text-align: center; font-weight: bold; cursor: pointer; font-size: 12px; }"
+                          + ".day-btn.active { background: #64B5F6; color: #000; }"
+                          + ".hidden { display: none; }"
+                          + "</style></head><body>"
+                          
+                          + "<div class='tabs'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
+                          
+                          + "<div id='schedule'>"
+                          + "<h2>Расписание и Звонки</h2>"
+                          + "<div style='display: flex; gap: 5px; margin-bottom: 15px; flex-wrap: wrap;'>"
+                          + "<div class='day-btn active' id='day-0' onclick='selectDay(0)'>Пн</div>"
+                          + "<div class='day-btn' id='day-1' onclick='selectDay(1)'>Вт</div>"
+                          + "<div class='day-btn' id='day-2' onclick='selectDay(2)'>Ср</div>"
+                          + "<div class='day-btn' id='day-3' onclick='selectDay(3)'>Чт</div>"
+                          + "<div class='day-btn' id='day-4' onclick='selectDay(4)'>Пт</div>"
+                          + "<div class='day-btn' id='day-5' onclick='selectDay(5)'>Сб</div>"
+                          + "</div>"
+                          + "<div id='lessons-container'></div></div>"
+                          
+                          + "<div id='homework' class='hidden'>"
+                          + "<h2>Домашка и Оценки</h2>"
+                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Добавить</button></div>"
+                          + "<div id='hw-list'></div></div>"
+                          
+                          + "<script>"
+                          
+                          + "function showTab(tabId, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); document.getElementById('schedule').classList.add('hidden'); document.getElementById('homework').classList.add('hidden'); document.getElementById(tabId).classList.remove('hidden'); }"
+                          
+                          + "let currentDay = 0;"
+                          + "let allSchedules = JSON.parse(localStorage.getItem('allSchedules')) || {};"
+                          
+                          + "function initDay(day) { if(!allSchedules[day] || allSchedules[day].length === 0) { allSchedules[day] = Array.from({length: 10}, () => ({start: '', end: '', subject: ''})); } }"
+                          + "for(let i=0; i<6; i++) initDay(i);"
+                          
+                          + "function selectDay(day) { currentDay = day; for(let i=0; i<6; i++) { document.getElementById('day-'+i).classList.remove('active'); } document.getElementById('day-'+day).classList.add('active'); renderSchedule(); }"
+                          
+                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; const sched = allSchedules[currentDay]; sched.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:14px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
+                          
+                          + "function updateSchedule(i) { allSchedules[currentDay][i].start = document.getElementById('s-'+i).value; allSchedules[currentDay][i].end = document.getElementById('e-'+i).value; allSchedules[currentDay][i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('allSchedules', JSON.stringify(allSchedules)); }"
+                          
+                          + "let hwList = JSON.parse(localStorage.getItem('hwList')) || [];"
+                          
+                          + "function getGradeColor(grade) {"
+                          + "  const g = parseInt(grade);"
+                          + "  if(g === 1 || g === 2) return '#EF5350';"
+                          + "  if(g === 3) return '#FFA726';"
+                          + "  if(g === 4) return '#FFEE58';"
+                          + "  if(g === 5) return '#66BB6A';"
+                          + "  return '#A8B0BC';"
+                          + "}"
+                          
+                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card'><b style='color:#90CAF9;font-size:16px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;font-size:18px;font-weight:bold;\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;font-size:14px;color:#A8B0BC;'>${h.task}</span></div>`; }); }"
+                          
+                          + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
+                          
+                          + "selectDay(0); renderHomework();"
+                          + "</script></body></html>";
+
+                  webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
+                  setContentView(webView);
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
+          PLATFORM=$ANDROID_HOME/platforms/android-34
+          
+          $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
+          $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
+          
+          mkdir -p obj
+          javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.java app/src/main/java/com/example/schooldiary/MainActivity.java
+          
+          $BUILD_TOOLS/d8 --output . --lib $PLATFORM/android.jar obj/com/example/schooldiary/*.class
+          
+          cd obj && zip -r ../classes.jar com/ && cd ..
+          $BUILD_TOOLS/aapt2 link -o app.unaligned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml compiled_res.zip
+          
+          zip -j app.unaligned.apk classes.dex
+          
+          $BUILD_TOOLS/zipalign -v 4 app.unaligned.apk app.aligned.apk
+          
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          
+          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolDiary-APK
+          path: app-debug.apkxported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat <<'EOF' > app/src/main/java/com/example/schooldiary/MainActivity.java
+          package com.example.schooldiary;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import android.webkit.WebSettings;
+          import android.webkit.WebChromeClient;
+          
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView webView = new WebView(this);
+                  WebSettings webSettings = webView.getSettings();
+                  
+                  webSettings.setJavaScriptEnabled(true);
+                  webSettings.setDomStorageEnabled(true);
+                  webSettings.setDatabaseEnabled(true);
+                  webSettings.setAllowFileAccess(true);
+                  webSettings.setAllowContentAccess(true);
+                  webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  
                   webView.setWebChromeClient(new WebChromeClient());
                   
                   String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
