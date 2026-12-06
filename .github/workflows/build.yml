@@ -414,4 +414,4 @@ jobs:
           $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
           
           mkdir -p obj
-          javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.j
+          javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.java
