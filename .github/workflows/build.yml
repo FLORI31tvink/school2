@@ -28,7 +28,6 @@ jobs:
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/assets
 
-          # 1. Манифест
           cat <<'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -48,7 +47,6 @@ jobs:
           </manifest>
           EOF
 
-          # 2. MainActivity с WebView
           cat <<'EOF' > app/src/main/java/com/example/schooldiary/MainActivity.java
           package com.example.schooldiary;
           import android.app.Activity;
@@ -71,7 +69,6 @@ jobs:
           }
           EOF
 
-          # 3. HTML-интерфейс (Вся красота тут)
           cat <<'EOF' > app/src/main/assets/index.html
           <!DOCTYPE html>
           <html lang="ru">
@@ -124,7 +121,6 @@ jobs:
                       if(tabId === 'homework') renderHomework();
                   }
 
-                  // --- РАСПИСАНИЕ ---
                   let schedule = JSON.parse(localStorage.getItem('schedule')) || Array.from({length: 10}, (_, i) => ({id: i, start: '', end: '', subject: ''}));
                   
                   function renderSchedule() {
@@ -147,7 +143,6 @@ jobs:
                       localStorage.setItem('schedule', JSON.stringify(schedule));
                   }
 
-                  // --- ДОМАШКА ---
                   let homework = JSON.parse(localStorage.getItem('homework')) || [];
 
                   function saveHomework() {
@@ -177,7 +172,6 @@ jobs:
                       });
                   }
 
-                  // Инициализация при запуске
                   renderSchedule();
                   renderHomework();
               </script>
@@ -205,13 +199,23 @@ jobs:
           cd obj && zip -r ../classes.jar com/ && cd ..
           $BUILD_TOOLS/aapt2 link -o app.unaligned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml compiled_res.zip
           
-          # Добавляем HTML в APK
+          # ИСПРАВЛЕННАЯ УПАКОВКА АССЕТОВ
+          # Создаем правильную структуру папок внутри zip
           mkdir -p assets
           cp app/src/main/assets/index.html assets/
-          zip -j app.unaligned.apk assets/index.html classes.dex
+          zip -r app.unaligned.apk assets/
+          zip -j app.unaligned.apk classes.dex
 
           # Подпись
           $BUILD_TOOLS/zipalign -v 4 app.unaligned.apk app.aligned.apk
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolDiary-APK
+          path: app-debug.apk.aligned.apk
           keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
 
