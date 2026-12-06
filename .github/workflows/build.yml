@@ -70,6 +70,9 @@ jobs:
                   webSettings.setSupportZoom(false);
                   webSettings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.SINGLE_COLUMN);
                   
+                  // Включаем аппаратное ускорение для WebView
+                  webView.setLayerType(WebView.LAYER_TYPE_HARDWARE, null);
+                  
                   webView.setWebChromeClient(new WebChromeClient());
                   
                   String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
@@ -77,20 +80,20 @@ jobs:
                           + "body { background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); color: #FFF; font-family: sans-serif; min-height: 100vh; }"
                           + ".app-container { zoom: 0.4; padding: 15px; }"
                           
-                          // СТИЛЬ ЖИДКОГО СТЕКЛА
-                          + ".glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); border-radius: 16px; }"
+                          // ОПТИМИЗИРОВАННОЕ СТЕКЛО (БЕЗ BLUR)
+                          + ".glass { background: rgba(30, 30, 40, 0.6); border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: 0 4px 15px 0 rgba(0, 0, 0, 0.2); border-radius: 16px; }"
                           
                           + "* { box-sizing: border-box; }"
                           + "h2 { color: #FFF; margin-bottom: 15px; font-size: 26px; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }"
                           + ".card { padding: 15px; margin-bottom: 15px; display: flex; flex-direction: column; }"
-                          + "input { background: rgba(0, 0, 0, 0.2); color: #FFF; border: 1px solid rgba(255, 255, 255, 0.1); padding: 12px; border-radius: 10px; width: 100%; margin-bottom: 8px; font-size: 18px; outline: none; transition: 0.3s; }"
-                          + "input:focus { border-color: rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.3); }"
-                          + "button { background: rgba(255, 255, 255, 0.15); color: #FFF; border: 1px solid rgba(255, 255, 255, 0.3); padding: 15px; border-radius: 10px; width: 100%; font-weight: bold; font-size: 18px; margin-top: 10px; margin-bottom: 15px; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }"
-                          + "button:active { background: rgba(255, 255, 255, 0.3); transform: scale(0.98); }"
+                          + "input { background: rgba(0, 0, 0, 0.3); color: #FFF; border: 1px solid rgba(255, 255, 255, 0.1); padding: 12px; border-radius: 10px; width: 100%; margin-bottom: 8px; font-size: 18px; outline: none; }"
+                          + "input:focus { border-color: rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.4); }"
+                          + "button { background: rgba(255, 255, 255, 0.15); color: #FFF; border: 1px solid rgba(255, 255, 255, 0.3); padding: 15px; border-radius: 10px; width: 100%; font-weight: bold; font-size: 18px; margin-top: 10px; margin-bottom: 15px; cursor: pointer; }"
+                          + "button:active { background: rgba(255, 255, 255, 0.25); }"
                           + ".tabs { display: flex; margin-bottom: 15px; gap: 10px; padding: 5px; }"
-                          + ".tab { flex: 1; text-align: center; padding: 15px; border-radius: 12px; font-weight: bold; color: #FFF; font-size: 18px; cursor: pointer; transition: 0.3s; background: transparent; }"
-                          + ".tab.active { background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }"
-                          + ".day-btn { color: #FFF; padding: 10px; border-radius: 10px; flex: 1; text-align: center; font-weight: bold; font-size: 16px; cursor: pointer; transition: 0.3s; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; }"
+                          + ".tab { flex: 1; text-align: center; padding: 15px; border-radius: 12px; font-weight: bold; color: #FFF; font-size: 18px; cursor: pointer; background: transparent; }"
+                          + ".tab.active { background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); }"
+                          + ".day-btn { color: #FFF; padding: 10px; border-radius: 10px; flex: 1; text-align: center; font-weight: bold; font-size: 16px; cursor: pointer; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; }"
                           + ".day-btn.active { background: rgba(255, 255, 255, 0.25); border: 1px solid rgba(255, 255, 255, 0.4); }"
                           + ".hidden { display: none; }"
                           + "</style></head><body><div class='app-container'>"
@@ -141,7 +144,7 @@ jobs:
                           + "  return '#FFF';"
                           + "}"
                           
-                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card glass'><b style='color:#FFF;font-size:20px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;font-weight:bold;text-shadow:0 0 10px '+color+';\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;color:rgba(255,255,255,0.7);'>${h.task}</span></div>`; }); }"
+                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card glass'><b style='color:#FFF;font-size:20px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;font-weight:bold;\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;color:rgba(255,255,255,0.7);'>${h.task}</span></div>`; }); }"
                           
                           + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
                           
