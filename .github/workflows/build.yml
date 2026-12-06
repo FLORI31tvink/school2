@@ -52,6 +52,7 @@ jobs:
           import android.os.Bundle;
           import android.webkit.WebView;
           import android.webkit.WebSettings;
+          import android.webkit.WebChromeClient;
           
           public class MainActivity extends Activity {
               @Override
@@ -59,9 +60,16 @@ jobs:
                   super.onCreate(savedInstanceState);
                   WebView webView = new WebView(this);
                   WebSettings webSettings = webView.getSettings();
+                  
+                  // МАКСИМАЛЬНЫЕ РАЗРЕШЕНИЯ ДЛЯ WEBVIEW
                   webSettings.setJavaScriptEnabled(true);
                   webSettings.setDomStorageEnabled(true);
                   webSettings.setDatabaseEnabled(true);
+                  webSettings.setAllowFileAccess(true);
+                  webSettings.setAllowContentAccess(true);
+                  webSettings.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  
+                  webView.setWebChromeClient(new WebChromeClient());
                   
                   String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
                           + "html, body { width: 100%; margin: 0; padding: 0; zoom: 0.5; }"
@@ -83,13 +91,13 @@ jobs:
                           + "<div id='hw-list'></div></div>"
                           + "<script>"
                           
-                          // Переключение вкладок
+                          // --- ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ---
                           + "function showTab(tabId, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); document.getElementById('schedule').classList.add('hidden'); document.getElementById('homework').classList.add('hidden'); document.getElementById(tabId).classList.remove('hidden'); }"
                           
                           // --- РАСПИСАНИЕ ---
                           + "let schedule = JSON.parse(localStorage.getItem('schedule'));"
                           + "if(!schedule || schedule.length === 0) { schedule = Array.from({length: 10}, () => ({start: '', end: '', subject: ''})); }"
-                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; schedule.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:18px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало (ЧЧ:ММ)' value='${l.start}' onchange='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец (ЧЧ:ММ)' value='${l.end}' onchange='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' onchange='updateSchedule(${i})'></div>`; }); }"
+                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; schedule.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:18px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало (ЧЧ:ММ)' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец (ЧЧ:ММ)' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
                           + "function updateSchedule(i) { schedule[i].start = document.getElementById('s-'+i).value; schedule[i].end = document.getElementById('e-'+i).value; schedule[i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('schedule', JSON.stringify(schedule)); }"
                           
                           // --- ДОМАШКА ---
@@ -97,11 +105,11 @@ jobs:
                           + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { l.innerHTML += `<div class='card'><b style='color:#90CAF9;font-size:20px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:#EF9A9A;float:right;font-size:18px;\">Оценка: '+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;font-size:16px;color:#A8B0BC;'>${h.task}</span></div>`; }); }"
                           + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
                           
-                          // Запуск
+                          // --- ЗАПУСК ---
                           + "renderSchedule(); renderHomework();"
                           + "</script></body></html>";
 
-                  webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+                  webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null);
                   setContentView(webView);
               }
           }
