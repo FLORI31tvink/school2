@@ -65,44 +65,37 @@ jobs:
                   webSettings.setDomStorageEnabled(true);
                   webSettings.setDatabaseEnabled(true);
                   webSettings.setAllowFileAccess(true);
-                  webSettings.setUseWideViewPort(false);
-                  webSettings.setLoadWithOverviewMode(false);
+                  webSettings.setUseWideViewPort(true);
+                  webSettings.setLoadWithOverviewMode(true);
                   webSettings.setSupportZoom(false);
-                  webSettings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.SINGLE_COLUMN);
+                  webSettings.setLayoutAlgorithm(WebSettings.LayoutAlgorithm.NORMAL);
                   
-                  // Включаем аппаратное ускорение для WebView
                   webView.setLayerType(WebView.LAYER_TYPE_HARDWARE, null);
-                  
                   webView.setWebChromeClient(new WebChromeClient());
                   
                   String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
-                          + "html, body { width: 100%; margin: 0; padding: 0; overflow-x: hidden; -webkit-overflow-scrolling: touch; }"
-                          + "body { background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); color: #FFF; font-family: sans-serif; min-height: 100vh; }"
-                          + ".app-container { zoom: 0.4; padding: 15px; }"
-                          
-                          // ОПТИМИЗИРОВАННОЕ СТЕКЛО (БЕЗ BLUR)
-                          + ".glass { background: rgba(30, 30, 40, 0.6); border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: 0 4px 15px 0 rgba(0, 0, 0, 0.2); border-radius: 16px; }"
-                          
+                          + "html, body { width: 100%; margin: 0; padding: 0; background-color: #121212; color: #FFFFFF; font-family: Arial, sans-serif; }"
                           + "* { box-sizing: border-box; }"
-                          + "h2 { color: #FFF; margin-bottom: 15px; font-size: 26px; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }"
-                          + ".card { padding: 15px; margin-bottom: 15px; display: flex; flex-direction: column; }"
-                          + "input { background: rgba(0, 0, 0, 0.3); color: #FFF; border: 1px solid rgba(255, 255, 255, 0.1); padding: 12px; border-radius: 10px; width: 100%; margin-bottom: 8px; font-size: 18px; outline: none; }"
-                          + "input:focus { border-color: rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.4); }"
-                          + "button { background: rgba(255, 255, 255, 0.15); color: #FFF; border: 1px solid rgba(255, 255, 255, 0.3); padding: 15px; border-radius: 10px; width: 100%; font-weight: bold; font-size: 18px; margin-top: 10px; margin-bottom: 15px; cursor: pointer; }"
-                          + "button:active { background: rgba(255, 255, 255, 0.25); }"
-                          + ".tabs { display: flex; margin-bottom: 15px; gap: 10px; padding: 5px; }"
-                          + ".tab { flex: 1; text-align: center; padding: 15px; border-radius: 12px; font-weight: bold; color: #FFF; font-size: 18px; cursor: pointer; background: transparent; }"
-                          + ".tab.active { background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); }"
-                          + ".day-btn { color: #FFF; padding: 10px; border-radius: 10px; flex: 1; text-align: center; font-weight: bold; font-size: 16px; cursor: pointer; background: rgba(255, 255, 255, 0.05); border: 1px solid transparent; }"
-                          + ".day-btn.active { background: rgba(255, 255, 255, 0.25); border: 1px solid rgba(255, 255, 255, 0.4); }"
+                          + ".app-container { padding: 10px; }"
+                          
+                          // САМЫЙ ПРОСТОЙ ДИЗАЙН (ПЛОСКИЙ)
+                          + "h2 { margin-bottom: 10px; font-size: 20px; font-weight: normal; color: #BB86FC; }"
+                          + ".card { background-color: #1E1E1E; padding: 10px; margin-bottom: 10px; border-radius: 4px; border: 1px solid #333333; }"
+                          + "input { background-color: #2C2C2C; color: #FFFFFF; border: 1px solid #444444; padding: 10px; width: 100%; margin-bottom: 8px; border-radius: 4px; font-size: 16px; }"
+                          + "button { background-color: #BB86FC; color: #000000; border: none; padding: 12px; width: 100%; font-weight: bold; font-size: 16px; margin-top: 5px; border-radius: 4px; }"
+                          + ".tabs { display: flex; margin-bottom: 10px; border-bottom: 1px solid #333333; }"
+                          + ".tab { flex: 1; text-align: center; padding: 12px; color: #888888; font-weight: bold; font-size: 16px; }"
+                          + ".tab.active { color: #BB86FC; border-bottom: 2px solid #BB86FC; }"
+                          + ".day-btn { background-color: #1E1E1E; color: #888888; border: 1px solid #333333; padding: 8px; flex: 1; text-align: center; font-weight: bold; font-size: 14px; border-radius: 4px; }"
+                          + ".day-btn.active { background-color: #333333; color: #BB86FC; border-color: #BB86FC; }"
                           + ".hidden { display: none; }"
                           + "</style></head><body><div class='app-container'>"
                           
-                          + "<div class='tabs glass'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
+                          + "<div class='tabs'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
                           
                           + "<div id='schedule'>"
                           + "<h2>Расписание</h2>"
-                          + "<div class='glass' style='display: flex; gap: 5px; margin-bottom: 15px; padding: 5px; flex-wrap: wrap;'>"
+                          + "<div style='display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap;'>"
                           + "<div class='day-btn active' id='day-0' onclick='selectDay(0)'>Пн</div>"
                           + "<div class='day-btn' id='day-1' onclick='selectDay(1)'>Вт</div>"
                           + "<div class='day-btn' id='day-2' onclick='selectDay(2)'>Ср</div>"
@@ -114,7 +107,7 @@ jobs:
                           
                           + "<div id='homework' class='hidden'>"
                           + "<h2>Домашка и Оценки</h2>"
-                          + "<div class='card glass'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Добавить</button></div>"
+                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Добавить</button></div>"
                           + "<div id='hw-list'></div></div>"
                           
                           + "</div><script>"
@@ -129,7 +122,7 @@ jobs:
                           
                           + "function selectDay(day) { currentDay = day; for(let i=0; i<6; i++) { document.getElementById('day-'+i).classList.remove('active'); } document.getElementById('day-'+day).classList.add('active'); renderSchedule(); }"
                           
-                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; const sched = allSchedules[currentDay]; sched.forEach((l, i) => { c.innerHTML += `<div class='card glass'><div style='color:#FFF;font-weight:bold;margin-bottom:8px;font-size:20px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
+                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; const sched = allSchedules[currentDay]; sched.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#888888;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало' value='${l.start}' oninput='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец' value='${l.end}' oninput='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' oninput='updateSchedule(${i})'></div>`; }); }"
                           
                           + "function updateSchedule(i) { allSchedules[currentDay][i].start = document.getElementById('s-'+i).value; allSchedules[currentDay][i].end = document.getElementById('e-'+i).value; allSchedules[currentDay][i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('allSchedules', JSON.stringify(allSchedules)); }"
                           
@@ -137,14 +130,14 @@ jobs:
                           
                           + "function getGradeColor(grade) {"
                           + "  const g = parseInt(grade);"
-                          + "  if(g === 1 || g === 2) return '#FF5252';"
-                          + "  if(g === 3) return '#FFA726';"
-                          + "  if(g === 4) return '#FFEE58';"
-                          + "  if(g === 5) return '#69F0AE';"
+                          + "  if(g === 1 || g === 2) return '#CF6679';"
+                          + "  if(g === 3) return '#FFB74D';"
+                          + "  if(g === 4) return '#FFF176';"
+                          + "  if(g === 5) return '#81C784';"
                           + "  return '#FFF';"
                           + "}"
                           
-                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card glass'><b style='color:#FFF;font-size:20px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;font-weight:bold;\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;color:rgba(255,255,255,0.7);'>${h.task}</span></div>`; }); }"
+                          + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { const color = getGradeColor(h.grade); l.innerHTML += `<div class='card'><b>${h.subject}</b> ${h.grade ? '<span style=\"color:'+color+';float:right;\">'+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;color:#888888;'>${h.task}</span></div>`; }); }"
                           
                           + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
                           
