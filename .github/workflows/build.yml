@@ -73,12 +73,10 @@ jobs:
               private int currentTab = 0;
               private int currentDay = 0;
 
-              // Цвета
               private int colorText = Color.WHITE;
               private int colorAccent = Color.parseColor("#BB86FC");
               private int colorSub = Color.parseColor("#AAAAAA");
 
-              // Фоны для "стекла"
               private GradientDrawable bgGlassCard;
               private GradientDrawable bgGlassInput;
               private GradientDrawable bgGlassButton;
@@ -92,11 +90,9 @@ jobs:
                   super.onCreate(savedInstanceState);
                   prefs = getSharedPreferences("DiaryPrefs", Context.MODE_PRIVATE);
                   
-                  // Создаем фоны для имитации стекла
                   initGlassBackgrounds();
                   
                   ScrollView scrollView = new ScrollView(this);
-                  // Задаем градиентный фон всему экрану
                   GradientDrawable bgGradient = new GradientDrawable(
                           GradientDrawable.Orientation.TL_BR,
                           new int[]{Color.parseColor("#0F0C29"), Color.parseColor("#302B63"), Color.parseColor("#24243E")}
@@ -114,24 +110,24 @@ jobs:
               }
 
               private void initGlassBackgrounds() {
-                  int strokeColor = Color.parseColor("#33FFFFFF"); // Белая рамка с прозрачностью
+                  int strokeColor = Color.parseColor("#33FFFFFF");
                   
                   bgGlassCard = new GradientDrawable();
-                  bgGlassCard.setColor(Color.parseColor("#661E1E1E")); // Темное полупрозрачное
+                  bgGlassCard.setColor(Color.parseColor("#661E1E1E"));
                   bgGlassCard.setCornerRadius(30f);
                   bgGlassCard.setStroke(2, strokeColor);
 
                   bgGlassInput = new GradientDrawable();
-                  bgGlassInput.setColor(Color.parseColor("#33000000")); // Черное полупрозрачное
+                  bgGlassInput.setColor(Color.parseColor("#33000000"));
                   bgGlassInput.setCornerRadius(15f);
                   bgGlassInput.setStroke(1, Color.parseColor("#22FFFFFF"));
 
                   bgGlassButton = new GradientDrawable();
-                  bgGlassButton.setColor(Color.parseColor("#44FFFFFF")); // Белое полупрозрачное
+                  bgGlassButton.setColor(Color.parseColor("#44FFFFFF"));
                   bgGlassButton.setCornerRadius(15f);
 
                   bgGlassTabActive = new GradientDrawable();
-                  bgGlassTabActive.setColor(Color.parseColor("#55BB86FC")); // Акцент с прозрачностью
+                  bgGlassTabActive.setColor(Color.parseColor("#55BB86FC"));
                   bgGlassTabActive.setCornerRadius(20f);
 
                   bgGlassTabInactive = new GradientDrawable();
@@ -142,7 +138,7 @@ jobs:
                   bgGlassDayActive.setCornerRadius(15f);
 
                   bgGlassDayInactive = new GradientDrawable();
-                  bgGlassDayInactive.setColor(Color.parseColor("#22FFFFFF")); // Слегка прозрачный белый
+                  bgGlassDayInactive.setColor(Color.parseColor("#22FFFFFF"));
                   bgGlassDayInactive.setCornerRadius(15f);
               }
 
@@ -414,4 +410,8 @@ jobs:
           BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
           PLATFORM=$ANDROID_HOME/platforms/android-34
           
-          $BUILD_T
+          $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
+          $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
+          
+          mkdir -p obj
+          javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.j
