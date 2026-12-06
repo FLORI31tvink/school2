@@ -53,10 +53,10 @@ jobs:
           import android.content.Context;
           import android.content.SharedPreferences;
           import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
           import android.os.Bundle;
           import android.text.InputType;
           import android.view.Gravity;
-          import android.view.View;
           import android.view.ViewGroup;
           import android.widget.Button;
           import android.widget.EditText;
@@ -70,26 +70,42 @@ jobs:
           public class MainActivity extends Activity {
               private SharedPreferences prefs;
               private LinearLayout mainContainer;
-              private int currentTab = 0; // 0 - Расписание, 1 - Домашка
-              private int currentDay = 0; // 0 - Пн, ..., 5 - Сб
+              private int currentTab = 0;
+              private int currentDay = 0;
 
-              private int colorBg = Color.parseColor("#121212");
-              private int colorCard = Color.parseColor("#1E1E1E");
-              private int colorText = Color.parseColor("#FFFFFF");
+              // Цвета
+              private int colorText = Color.WHITE;
               private int colorAccent = Color.parseColor("#BB86FC");
-              private int colorSub = Color.parseColor("#888888");
+              private int colorSub = Color.parseColor("#AAAAAA");
+
+              // Фоны для "стекла"
+              private GradientDrawable bgGlassCard;
+              private GradientDrawable bgGlassInput;
+              private GradientDrawable bgGlassButton;
+              private GradientDrawable bgGlassTabActive;
+              private GradientDrawable bgGlassTabInactive;
+              private GradientDrawable bgGlassDayActive;
+              private GradientDrawable bgGlassDayInactive;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   prefs = getSharedPreferences("DiaryPrefs", Context.MODE_PRIVATE);
                   
+                  // Создаем фоны для имитации стекла
+                  initGlassBackgrounds();
+                  
                   ScrollView scrollView = new ScrollView(this);
-                  scrollView.setBackgroundColor(colorBg);
+                  // Задаем градиентный фон всему экрану
+                  GradientDrawable bgGradient = new GradientDrawable(
+                          GradientDrawable.Orientation.TL_BR,
+                          new int[]{Color.parseColor("#0F0C29"), Color.parseColor("#302B63"), Color.parseColor("#24243E")}
+                  );
+                  scrollView.setBackground(bgGradient);
                   
                   mainContainer = new LinearLayout(this);
                   mainContainer.setOrientation(LinearLayout.VERTICAL);
-                  mainContainer.setPadding(30, 30, 30, 30);
+                  mainContainer.setPadding(40, 60, 40, 60);
                   
                   scrollView.addView(mainContainer);
                   setContentView(scrollView);
@@ -97,10 +113,42 @@ jobs:
                   renderUI();
               }
 
+              private void initGlassBackgrounds() {
+                  int strokeColor = Color.parseColor("#33FFFFFF"); // Белая рамка с прозрачностью
+                  
+                  bgGlassCard = new GradientDrawable();
+                  bgGlassCard.setColor(Color.parseColor("#661E1E1E")); // Темное полупрозрачное
+                  bgGlassCard.setCornerRadius(30f);
+                  bgGlassCard.setStroke(2, strokeColor);
+
+                  bgGlassInput = new GradientDrawable();
+                  bgGlassInput.setColor(Color.parseColor("#33000000")); // Черное полупрозрачное
+                  bgGlassInput.setCornerRadius(15f);
+                  bgGlassInput.setStroke(1, Color.parseColor("#22FFFFFF"));
+
+                  bgGlassButton = new GradientDrawable();
+                  bgGlassButton.setColor(Color.parseColor("#44FFFFFF")); // Белое полупрозрачное
+                  bgGlassButton.setCornerRadius(15f);
+
+                  bgGlassTabActive = new GradientDrawable();
+                  bgGlassTabActive.setColor(Color.parseColor("#55BB86FC")); // Акцент с прозрачностью
+                  bgGlassTabActive.setCornerRadius(20f);
+
+                  bgGlassTabInactive = new GradientDrawable();
+                  bgGlassTabInactive.setColor(Color.TRANSPARENT);
+
+                  bgGlassDayActive = new GradientDrawable();
+                  bgGlassDayActive.setColor(Color.parseColor("#55BB86FC"));
+                  bgGlassDayActive.setCornerRadius(15f);
+
+                  bgGlassDayInactive = new GradientDrawable();
+                  bgGlassDayInactive.setColor(Color.parseColor("#22FFFFFF")); // Слегка прозрачный белый
+                  bgGlassDayInactive.setCornerRadius(15f);
+              }
+
               private void renderUI() {
                   mainContainer.removeAllViews();
 
-                  // Вкладки
                   LinearLayout tabLayout = new LinearLayout(this);
                   tabLayout.setOrientation(LinearLayout.HORIZONTAL);
                   tabLayout.setPadding(0, 0, 0, 30);
@@ -124,11 +172,9 @@ jobs:
                   tv.setText(text);
                   tv.setTextSize(18);
                   tv.setGravity(Gravity.CENTER);
-                  tv.setPadding(0, 20, 0, 20);
-                  tv.setTextColor(currentTab == tabIndex ? colorAccent : colorSub);
-                  if (currentTab == tabIndex) {
-                      tv.setBackgroundColor(Color.parseColor("#2C2C2C"));
-                  }
+                  tv.setPadding(0, 25, 0, 25);
+                  tv.setTextColor(currentTab == tabIndex ? Color.BLACK : colorText);
+                  tv.setBackground(currentTab == tabIndex ? bgGlassTabActive : bgGlassTabInactive);
                   tv.setOnClickListener(v -> {
                       currentTab = tabIndex;
                       renderUI();
@@ -140,13 +186,13 @@ jobs:
                   TextView title = new TextView(this);
                   title.setText("Расписание");
                   title.setTextSize(24);
-                  title.setTextColor(colorAccent);
-                  title.setPadding(0, 0, 0, 20);
+                  title.setTextColor(colorText);
+                  title.setPadding(0, 0, 0, 30);
                   mainContainer.addView(title);
 
                   LinearLayout daysLayout = new LinearLayout(this);
                   daysLayout.setOrientation(LinearLayout.HORIZONTAL);
-                  daysLayout.setPadding(0, 0, 0, 20);
+                  daysLayout.setPadding(0, 0, 0, 30);
                   String[] days = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб"};
                   
                   for (int i = 0; i < 6; i++) {
@@ -155,12 +201,12 @@ jobs:
                       dayTv.setText(days[i]);
                       dayTv.setTextSize(16);
                       dayTv.setGravity(Gravity.CENTER);
-                      dayTv.setPadding(0, 15, 0, 15);
-                      dayTv.setTextColor(currentDay == i ? Color.WHITE : colorSub);
-                      dayTv.setBackgroundColor(currentDay == i ? colorAccent : colorCard);
+                      dayTv.setPadding(0, 20, 0, 20);
+                      dayTv.setTextColor(currentDay == i ? Color.BLACK : colorText);
+                      dayTv.setBackground(currentDay == i ? bgGlassDayActive : bgGlassDayInactive);
                       
                       LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-                      params.setMargins(5, 0, 5, 0);
+                      params.setMargins(8, 0, 8, 0);
                       
                       dayTv.setOnClickListener(v -> {
                           currentDay = dayIdx;
@@ -175,14 +221,16 @@ jobs:
                   for (int i = 0; i < 10; i++) {
                       LinearLayout card = new LinearLayout(this);
                       card.setOrientation(LinearLayout.VERTICAL);
-                      card.setBackgroundColor(colorCard);
-                      card.setPadding(20, 20, 20, 20);
+                      card.setBackground(bgGlassCard);
+                      card.setPadding(30, 30, 30, 30);
                       LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                      cardParams.setMargins(0, 0, 0, 20);
+                      cardParams.setMargins(0, 0, 0, 25);
                       
                       TextView lessonTitle = new TextView(this);
                       lessonTitle.setText("Урок " + (i + 1));
-                      lessonTitle.setTextColor(colorSub);
+                      lessonTitle.setTextColor(colorAccent);
+                      lessonTitle.setTextSize(18);
+                      lessonTitle.setPadding(0, 0, 0, 15);
                       card.addView(lessonTitle);
 
                       EditText etStart = createInput("Начало", i, 0, daySchedule);
@@ -202,8 +250,10 @@ jobs:
                   et.setHint(hint);
                   et.setTextColor(colorText);
                   et.setHintTextColor(colorSub);
-                  et.setBackgroundColor(Color.parseColor("#2C2C2C"));
-                  et.setPadding(20, 20, 20, 20);
+                  et.setBackground(bgGlassInput);
+                  et.setPadding(30, 25, 30, 25);
+                  et.setTextSize(16);
+                  
                   LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                   p.setMargins(0, 10, 0, 0);
                   et.setLayoutParams(p);
@@ -225,33 +275,41 @@ jobs:
                   TextView title = new TextView(this);
                   title.setText("Домашка и Оценки");
                   title.setTextSize(24);
-                  title.setTextColor(colorAccent);
-                  title.setPadding(0, 0, 0, 20);
+                  title.setTextColor(colorText);
+                  title.setPadding(0, 0, 0, 30);
                   mainContainer.addView(title);
 
                   LinearLayout form = new LinearLayout(this);
                   form.setOrientation(LinearLayout.VERTICAL);
-                  form.setBackgroundColor(colorCard);
-                  form.setPadding(20, 20, 20, 20);
+                  form.setBackground(bgGlassCard);
+                  form.setPadding(30, 30, 30, 30);
                   
-                  EditText etSubject = new EditText(this); etSubject.setHint("Предмет"); etSubject.setTextColor(colorText); etSubject.setHintTextColor(colorSub);
-                  EditText etTask = new EditText(this); etTask.setHint("Задание"); etTask.setTextColor(colorText); etTask.setHintTextColor(colorSub);
-                  EditText etGrade = new EditText(this); etGrade.setHint("Оценка (1-5)"); etGrade.setTextColor(colorText); etGrade.setHintTextColor(colorSub); etGrade.setInputType(InputType.TYPE_CLASS_NUMBER);
+                  EditText etSubject = new EditText(this); etSubject.setHint("Предмет"); etSubject.setTextColor(colorText); etSubject.setHintTextColor(colorSub); etSubject.setBackground(bgGlassInput); etSubject.setPadding(30,25,30,25); etSubject.setTextSize(16);
+                  LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p1.setMargins(0,0,0,15); etSubject.setLayoutParams(p1);
+                  
+                  EditText etTask = new EditText(this); etTask.setHint("Задание"); etTask.setTextColor(colorText); etTask.setHintTextColor(colorSub); etTask.setBackground(bgGlassInput); etTask.setPadding(30,25,30,25); etTask.setTextSize(16);
+                  LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p2.setMargins(0,0,0,15); etTask.setLayoutParams(p2);
+                  
+                  EditText etGrade = new EditText(this); etGrade.setHint("Оценка (1-5)"); etGrade.setTextColor(colorText); etGrade.setHintTextColor(colorSub); etGrade.setBackground(bgGlassInput); etGrade.setPadding(30,25,30,25); etGrade.setTextSize(16); etGrade.setInputType(InputType.TYPE_CLASS_NUMBER);
+                  LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT); p3.setMargins(0,0,0,15); etGrade.setLayoutParams(p3);
                   
                   Button btnAdd = new Button(this);
-                  btnAdd.setText("Добавить");
-                  btnAdd.setBackgroundColor(colorAccent);
-                  btnAdd.setTextColor(Color.BLACK);
+                  btnAdd.setText("ДОБАВИТЬ");
+                  btnAdd.setBackground(bgGlassButton);
+                  btnAdd.setTextColor(Color.WHITE);
+                  btnAdd.setTextSize(16);
                   
                   form.addView(etSubject);
                   form.addView(etTask);
                   form.addView(etGrade);
                   form.addView(btnAdd);
-                  mainContainer.addView(form);
+                  
+                  LinearLayout.LayoutParams formParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  formParams.setMargins(0, 0, 0, 30);
+                  mainContainer.addView(form, formParams);
 
                   LinearLayout listContainer = new LinearLayout(this);
                   listContainer.setOrientation(LinearLayout.VERTICAL);
-                  listContainer.setPadding(0, 20, 0, 0);
 
                   btnAdd.setOnClickListener(v -> {
                       String sub = etSubject.getText().toString();
@@ -270,19 +328,21 @@ jobs:
                           JSONObject hw = hwArray.getJSONObject(i);
                           LinearLayout hwCard = new LinearLayout(this);
                           hwCard.setOrientation(LinearLayout.VERTICAL);
-                          hwCard.setBackgroundColor(colorCard);
-                          hwCard.setPadding(20, 20, 20, 20);
+                          hwCard.setBackground(bgGlassCard);
+                          hwCard.setPadding(30, 30, 30, 30);
                           LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                          lp.setMargins(0, 0, 0, 15);
+                          lp.setMargins(0, 0, 0, 20);
 
                           TextView subTv = new TextView(this);
                           subTv.setText(hw.getString("subject") + (hw.getString("grade").isEmpty() ? "" : "  —  Оценка: " + hw.getString("grade")));
                           subTv.setTextColor(getGradeColor(hw.getString("grade")));
-                          subTv.setTextSize(18);
+                          subTv.setTextSize(20);
+                          subTv.setPadding(0,0,0,10);
 
                           TextView taskTv = new TextView(this);
                           taskTv.setText(hw.getString("task"));
                           taskTv.setTextColor(colorSub);
+                          taskTv.setTextSize(16);
 
                           hwCard.addView(subTv);
                           hwCard.addView(taskTv);
@@ -295,7 +355,7 @@ jobs:
               private int getGradeColor(String grade) {
                   try {
                       int g = Integer.parseInt(grade);
-                      if (g <= 2) return Color.parseColor("#EF5350");
+                      if (g <= 2) return Color.parseColor("#FF5252");
                       if (g == 3) return Color.parseColor("#FFA726");
                       if (g == 4) return Color.parseColor("#FFF176");
                       if (g == 5) return Color.parseColor("#81C784");
@@ -354,27 +414,4 @@ jobs:
           BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
           PLATFORM=$ANDROID_HOME/platforms/android-34
           
-          $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
-          $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
-          
-          mkdir -p obj
-          javac -d obj -cp $PLATFORM/android.jar gen/com/example/schooldiary/R.java app/src/main/java/com/example/schooldiary/MainActivity.java
-          
-          $BUILD_TOOLS/d8 --output . --lib $PLATFORM/android.jar obj/com/example/schooldiary/*.class
-          
-          cd obj && zip -r ../classes.jar com/ && cd ..
-          $BUILD_TOOLS/aapt2 link -o app.unaligned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml compiled_res.zip
-          
-          zip -j app.unaligned.apk classes.dex
-          
-          $BUILD_TOOLS/zipalign -v 4 app.unaligned.apk app.aligned.apk
-          
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          
-          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: SchoolDiary-APK
-          path: app-debug.apk
+          $BUILD_T
