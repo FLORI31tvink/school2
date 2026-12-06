@@ -61,6 +61,7 @@ jobs:
                   WebSettings webSettings = webView.getSettings();
                   webSettings.setJavaScriptEnabled(true);
                   webSettings.setDomStorageEnabled(true);
+                  webSettings.setDatabaseEnabled(true);
                   
                   String html = "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no'><style>"
                           + "html, body { width: 100%; margin: 0; padding: 0; zoom: 0.5; }"
@@ -76,25 +77,27 @@ jobs:
                           + ".hidden { display: none; }"
                           + "</style></head><body>"
                           + "<div class='tabs'><div class='tab active' onclick='showTab(\"schedule\", this)'>Расписание</div><div class='tab' onclick='showTab(\"homework\", this)'>Домашка</div></div>"
-                          + "<div id='schedule'><h2>Расписание и Звонки</h2><div id='lessons-container'></div>"
-                          + "<button onclick='saveSchedule()'>Сохранить расписание</button></div>"
+                          + "<div id='schedule'><h2>Расписание и Звонки</h2><div id='lessons-container'></div></div>"
                           + "<div id='homework' class='hidden'><h2>Домашка и Оценки</h2>"
-                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Сохранить</button></div>"
+                          + "<div class='card'><input type='text' id='hw-subject' placeholder='Предмет'><input type='text' id='hw-task' placeholder='Задание'><input type='number' id='hw-grade' placeholder='Оценка (1-5)'><button onclick='saveHomework()'>Добавить</button></div>"
                           + "<div id='hw-list'></div></div>"
                           + "<script>"
+                          
+                          // Переключение вкладок
                           + "function showTab(tabId, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); document.getElementById('schedule').classList.add('hidden'); document.getElementById('homework').classList.add('hidden'); document.getElementById(tabId).classList.remove('hidden'); }"
                           
                           // --- РАСПИСАНИЕ ---
                           + "let schedule = JSON.parse(localStorage.getItem('schedule'));"
                           + "if(!schedule || schedule.length === 0) { schedule = Array.from({length: 10}, () => ({start: '', end: '', subject: ''})); }"
-                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; schedule.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:18px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало (ЧЧ:ММ)' value='${l.start}'><input type='text' id='e-${i}' placeholder='Конец (ЧЧ:ММ)' value='${l.end}'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}'></div>`; }); }"
-                          + "function saveSchedule() { for(let i=0; i<10; i++) { schedule[i].start = document.getElementById('s-'+i).value; schedule[i].end = document.getElementById('e-'+i).value; schedule[i].subject = document.getElementById('sub-'+i).value; } localStorage.setItem('schedule', JSON.stringify(schedule)); alert('Расписание сохранено!'); }"
+                          + "function renderSchedule() { const c = document.getElementById('lessons-container'); c.innerHTML = ''; schedule.forEach((l, i) => { c.innerHTML += `<div class='card'><div style='color:#90CAF9;font-weight:bold;font-size:18px;margin-bottom:5px;'>Урок ${i+1}</div><input type='text' id='s-${i}' placeholder='Начало (ЧЧ:ММ)' value='${l.start}' onchange='updateSchedule(${i})'><input type='text' id='e-${i}' placeholder='Конец (ЧЧ:ММ)' value='${l.end}' onchange='updateSchedule(${i})'><input type='text' id='sub-${i}' placeholder='Предмет' value='${l.subject}' onchange='updateSchedule(${i})'></div>`; }); }"
+                          + "function updateSchedule(i) { schedule[i].start = document.getElementById('s-'+i).value; schedule[i].end = document.getElementById('e-'+i).value; schedule[i].subject = document.getElementById('sub-'+i).value; localStorage.setItem('schedule', JSON.stringify(schedule)); }"
                           
                           // --- ДОМАШКА ---
                           + "let hwList = JSON.parse(localStorage.getItem('hwList')) || [];"
                           + "function renderHomework() { const l = document.getElementById('hw-list'); l.innerHTML = ''; hwList.forEach(h => { l.innerHTML += `<div class='card'><b style='color:#90CAF9;font-size:20px;'>${h.subject}</b> ${h.grade ? '<span style=\"color:#EF9A9A;float:right;font-size:18px;\">Оценка: '+h.grade+'</span>' : ''}<br><span style='display:block;margin-top:5px;font-size:16px;color:#A8B0BC;'>${h.task}</span></div>`; }); }"
-                          + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); alert('Домашка добавлена!'); } else { alert('Заполни предмет и задание!'); } }"
+                          + "function saveHomework() { const sub = document.getElementById('hw-subject').value; const task = document.getElementById('hw-task').value; const grade = document.getElementById('hw-grade').value; if(sub && task) { hwList.push({subject: sub, task: task, grade: grade}); localStorage.setItem('hwList', JSON.stringify(hwList)); document.getElementById('hw-subject').value=''; document.getElementById('hw-task').value=''; document.getElementById('hw-grade').value=''; renderHomework(); } }"
                           
+                          // Запуск
                           + "renderSchedule(); renderHomework();"
                           + "</script></body></html>";
 
