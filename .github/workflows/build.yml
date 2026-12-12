@@ -1,4 +1,4 @@
-name: Build Pixel Macro
+name: Build Pixel Macro v2
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
               
               <application
                   android:allowBackup="true"
-                  android:label="Pixel Macro"
+                  android:label="Pixel Macro v2"
                   android:theme="@android:style/Theme.Material.NoActionBar">
                   <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
@@ -74,7 +74,7 @@ jobs:
 
           cat <<'EOF' > app/src/main/res/values/strings.xml
           <resources>
-              <string name="app_name">Pixel Macro</string>
+              <string name="app_name">Pixel Macro v2</string>
               <string name="accessibility_desc">Служба для эмуляции кликов.</string>
           </resources>
           EOF
@@ -121,7 +121,9 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.graphics.Bitmap;
+          import android.graphics.Canvas;
           import android.graphics.Color;
+          import android.graphics.Paint;
           import android.graphics.PixelFormat;
           import android.hardware.display.DisplayManager;
           import android.hardware.display.VirtualDisplay;
@@ -138,14 +140,14 @@ jobs:
           import android.view.MotionEvent;
           import android.view.View;
           import android.view.WindowManager;
-          import android.widget.TextView;
+          import android.widget.ImageView;
 
           import java.nio.ByteBuffer;
 
           public class OverlayService extends Service {
               private WindowManager windowManager;
-              private View floatingView;
-              private WindowManager.LayoutParams params;
+              private View detectView, clickView;
+              private WindowManager.LayoutParams paramsDetect, paramsClick;
               private MediaProjection mediaProjection;
               private ImageReader imageReader;
               private VirtualDisplay virtualDisplay;
@@ -153,6 +155,7 @@ jobs:
               private int screenWidth, screenHeight;
               private int initialColor = -1;
               private boolean isArmed = false;
+              private int overlaySize = 20; // Немного увеличил для удобства
 
               @Override
               public IBinder onBind(Intent intent) { return null; }
@@ -161,7 +164,7 @@ jobs:
               public int onStartCommand(Intent intent, int flags, int startId) {
                   createNotificationChannel();
                   Notification notification = new Notification.Builder(this, "pixel_channel")
-                          .setContentTitle("Pixel Macro")
+                          .setContentTitle("Pixel Macro v2")
                           .setContentText("Слежка за пикселем...")
                           .setSmallIcon(android.R.drawable.ic_menu_compass)
                           .build();
@@ -173,7 +176,7 @@ jobs:
                       startProjection(resultCode, data);
                   }
 
-                  setupOverlay();
+                  setupOverlays();
                   return START_STICKY;
               }
 
@@ -194,9 +197,8 @@ jobs:
                       Image image = reader.acquireLatestImage();
                       if (image != null) {
                           if (isArmed) {
-                              // Получаем координаты центра оверлея на экране
-                              int centerX = params.x + floatingView.getWidth() / 2;
-                              int centerY = params.y + floatingView.getHeight() / 2;
+                              int centerX = paramsDetect.x + (overlaySize / 2);
+                              int centerY = paramsDetect.y + (overlaySize / 2);
                               
                               ByteBuffer buffer = image.getPlanes()[0].getBuffer();
                               int pixelStride = image.getPlanes()[0].getPixelStride();
@@ -206,17 +208,18 @@ jobs:
                               Bitmap bitmap = Bitmap.createBitmap(screenWidth + rowPadding / pixelStride, screenHeight, Bitmap.Config.ARGB_8888);
                               bitmap.copyPixelsFromBuffer(buffer);
                               
-                              // Проверяем, что координаты в пределах экрана
                               if (centerX >= 0 && centerX < screenWidth && centerY >= 0 && centerY < screenHeight) {
                                   int currentColor = bitmap.getPixel(centerX, centerY);
                                   if (initialColor == -1) {
                                       initialColor = currentColor;
                                   } else if (currentColor != initialColor) {
-                                      // Пиксель изменился! Кликаем!
+                                      // ПИКСЕЛЬ ИЗМЕНИЛСЯ! КЛИКАЕМ ПО ВТОРОМУ КВАДРАТУ
                                       if (ClickerService.instance != null) {
-                                          ClickerService.instance.click(centerX, centerY);
+                                          float clickX = paramsClick.x + (overlaySize / 2f);
+                                          float clickY = paramsClick.y + (overlaySize / 2f);
+                                          ClickerService.instance.click(clickX, clickY);
                                       }
-                                      initialColor = currentColor; // Сбрасываем базовый цвет
+                                      initialColor = currentColor; // Сбрасываем, чтобы не спамить
                                   }
                               }
                               bitmap.recycle();
@@ -226,29 +229,53 @@ jobs:
                   }, handler);
               }
 
-              private void setupOverlay() {
+              private void setupOverlays() {
                   windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
                   
-                  final TextView button = new TextView(this);
-                  button.setText(""); // Убираем текст, чтобы не мешал
-                  button.setBackgroundColor(Color.parseColor("#40FF0000")); // Полупрозрачный красный
-                  button.setPadding(0, 0, 0, 0);
+                  // 1. КВАДРАТ-ДЕТЕКТОР (Красный/Зеленый)
+                  ImageView detectCrosshair = new ImageView(this);
+                  Bitmap bmp1 = Bitmap.createBitmap(overlaySize, overlaySize, Bitmap.Config.ARGB_8888);
+                  Canvas canvas1 = new Canvas(bmp1);
+                  Paint paint1 = new Paint();
+                  paint1.setStyle(Paint.Style.STROKE);
+                  paint1.setStrokeWidth(3);
+                  paint1.setColor(Color.RED);
+                  canvas1.drawRect(0, 0, overlaySize, overlaySize, paint1);
+                  detectCrosshair.setImageBitmap(bmp1);
 
-                  // УМЕНЬШАЕМ РАЗМЕР ДО 60x60 ПИКСЕЛЕЙ
-                  params = new WindowManager.LayoutParams(
-                          60, 60, 
+                  paramsDetect = new WindowManager.LayoutParams(
+                          overlaySize, overlaySize,
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                           WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                           PixelFormat.TRANSLUCENT);
+                  paramsDetect.gravity = Gravity.TOP | Gravity.START;
+                  paramsDetect.x = 300; paramsDetect.y = 300;
+                  detectView = detectCrosshair;
+                  windowManager.addView(detectView, paramsDetect);
 
-                  params.gravity = Gravity.TOP | Gravity.START;
-                  params.x = 500;
-                  params.y = 500;
+                  // 2. КВАДРАТ-КЛИКЕР (Синий/Желтый)
+                  ImageView clickCrosshair = new ImageView(this);
+                  Bitmap bmp2 = Bitmap.createBitmap(overlaySize, overlaySize, Bitmap.Config.ARGB_8888);
+                  Canvas canvas2 = new Canvas(bmp2);
+                  Paint paint2 = new Paint();
+                  paint2.setStyle(Paint.Style.STROKE);
+                  paint2.setStrokeWidth(3);
+                  paint2.setColor(Color.BLUE);
+                  canvas2.drawRect(0, 0, overlaySize, overlaySize, paint2);
+                  clickCrosshair.setImageBitmap(bmp2);
 
-                  floatingView = button;
-                  windowManager.addView(floatingView, params);
+                  paramsClick = new WindowManager.LayoutParams(
+                          overlaySize, overlaySize,
+                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                          PixelFormat.TRANSLUCENT);
+                  paramsClick.gravity = Gravity.TOP | Gravity.START;
+                  paramsClick.x = 600; paramsClick.y = 300;
+                  clickView = clickCrosshair;
+                  windowManager.addView(clickView, paramsClick);
 
-                  floatingView.setOnTouchListener(new View.OnTouchListener() {
+                  // Обработка таскания и тапов для ДЕТЕКТОРА
+                  detectView.setOnTouchListener(new View.OnTouchListener() {
                       private int initialX, initialY;
                       private float initialTouchX, initialTouchY;
                       private boolean isDragging = false;
@@ -257,7 +284,7 @@ jobs:
                       public boolean onTouch(View v, MotionEvent event) {
                           switch (event.getAction()) {
                               case MotionEvent.ACTION_DOWN:
-                                  initialX = params.x; initialY = params.y;
+                                  initialX = paramsDetect.x; initialY = paramsDetect.y;
                                   initialTouchX = event.getRawX(); initialTouchY = event.getRawY();
                                   isDragging = false;
                                   return true;
@@ -266,20 +293,38 @@ jobs:
                                   int dy = (int) (event.getRawY() - initialTouchY);
                                   if (Math.abs(dx) > 10 || Math.abs(dy) > 10) isDragging = true;
                                   if (isDragging) {
-                                      params.x = initialX + dx; params.y = initialY + dy;
-                                      windowManager.updateViewLayout(floatingView, params);
+                                      paramsDetect.x = initialX + dx; paramsDetect.y = initialY + dy;
+                                      windowManager.updateViewLayout(detectView, paramsDetect);
                                   }
                                   return true;
                               case MotionEvent.ACTION_UP:
                                   if (!isDragging) {
                                       isArmed = !isArmed;
-                                      if (isArmed) {
-                                          button.setBackgroundColor(Color.parseColor("#4000FF00")); // Зеленый
-                                          initialColor = -1; // Сброс при активации
-                                      } else {
-                                          button.setBackgroundColor(Color.parseColor("#40FF0000")); // Красный
-                                      }
+                                      updateDetectColor();
+                                      initialColor = -1; // Сброс при активации
                                   }
+                                  return true;
+                          }
+                          return false;
+                      }
+                  });
+
+                  // Обработка таскания для КЛИКЕРА (без активации по тапу, он просто двигается)
+                  clickView.setOnTouchListener(new View.OnTouchListener() {
+                      private int initialX, initialY;
+                      private float initialTouchX, initialTouchY;
+
+                      @Override
+                      public boolean onTouch(View v, MotionEvent event) {
+                          switch (event.getAction()) {
+                              case MotionEvent.ACTION_DOWN:
+                                  initialX = paramsClick.x; initialY = paramsClick.y;
+                                  initialTouchX = event.getRawX(); initialTouchY = event.getRawY();
+                                  return true;
+                              case MotionEvent.ACTION_MOVE:
+                                  paramsClick.x = initialX + (int) (event.getRawX() - initialTouchX);
+                                  paramsClick.y = initialY + (int) (event.getRawY() - initialTouchY);
+                                  windowManager.updateViewLayout(clickView, paramsClick);
                                   return true;
                           }
                           return false;
@@ -287,9 +332,20 @@ jobs:
                   });
               }
 
+              private void updateDetectColor() {
+                  Bitmap b = Bitmap.createBitmap(overlaySize, overlaySize, Bitmap.Config.ARGB_8888);
+                  Canvas c = new Canvas(b);
+                  Paint p = new Paint();
+                  p.setStyle(Paint.Style.STROKE);
+                  p.setStrokeWidth(3);
+                  p.setColor(isArmed ? Color.GREEN : Color.RED);
+                  c.drawRect(0, 0, overlaySize, overlaySize, p);
+                  ((ImageView)detectView).setImageBitmap(b);
+              }
+
               private void createNotificationChannel() {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      NotificationChannel channel = new NotificationChannel("pixel_channel", "Pixel Macro", NotificationManager.IMPORTANCE_LOW);
+                      NotificationChannel channel = new NotificationChannel("pixel_channel", "Pixel Macro v2", NotificationManager.IMPORTANCE_LOW);
                       NotificationManager manager = getSystemService(NotificationManager.class);
                       manager.createNotificationChannel(channel);
                   }
@@ -298,7 +354,8 @@ jobs:
               @Override
               public void onDestroy() {
                   super.onDestroy();
-                  if (floatingView != null) windowManager.removeView(floatingView);
+                  if (detectView != null) windowManager.removeView(detectView);
+                  if (clickView != null) windowManager.removeView(clickView);
                   if (virtualDisplay != null) virtualDisplay.release();
                   if (imageReader != null) imageReader.close();
                   if (mediaProjection != null) mediaProjection.stop();
@@ -334,7 +391,7 @@ jobs:
                   layout.setPadding(50, 50, 50, 50);
 
                   TextView info = new TextView(this);
-                  info.setText("1. Разреши оверлей\n2. Разреши спец. возможности\n3. Запусти\n4. Настрой маленький прицел (60x60) и тапни для активации");
+                  info.setText("1. Разреши оверлей\n2. Разреши спец. возможности\n3. Запусти\n\nПосле запуска:\n- КРАСНЫЙ квадрат = детектор (тапни для активации)\n- СИНИЙ квадрат = кликер (просто перетащи)");
                   info.setTextSize(16);
                   layout.addView(info);
 
@@ -343,72 +400,4 @@ jobs:
                   btnOverlay.setOnClickListener(v -> {
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                           Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
-                          startActivity(intent);
-                      }
-                  });
-                  layout.addView(btnOverlay);
-
-                  Button btnAccessibility = new Button(this);
-                  btnAccessibility.setText("2. Разрешить Спец. возможности");
-                  btnAccessibility.setOnClickListener(v -> {
-                      Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                      startActivity(intent);
-                  });
-                  layout.addView(btnAccessibility);
-
-                  Button btnStart = new Button(this);
-                  btnStart.setText("3. Запустить захват экрана");
-                  btnStart.setOnClickListener(v -> {
-                      startActivityForResult(projectionManager.createScreenCaptureIntent(), REQUEST_CODE);
-                  });
-                  layout.addView(btnStart);
-
-                  setContentView(layout);
-              }
-
-              @Override
-              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-                  if (requestCode == REQUEST_CODE) {
-                      if (resultCode == RESULT_OK && data != null) {
-                          Intent intent = new Intent(this, OverlayService.class);
-                          intent.putExtra("resultCode", resultCode);
-                          intent.putExtra("data", data);
-                          startForegroundService(intent);
-                          finish();
-                      }
-                  } else {
-                      super.onActivityResult(requestCode, resultCode, data);
-                  }
-              }
-          }
-          EOF
-
-      - name: Build APK
-        run: |
-          BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
-          PLATFORM=$ANDROID_HOME/platforms/android-34
-          
-          $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
-          $BUILD_TOOLS/aapt2 link -o app.unsigned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml --java gen compiled_res.zip
-          
-          mkdir -p obj
-          javac -d obj -cp $PLATFORM/android.jar gen/com/example/pixelmacro/R.java app/src/main/java/com/example/pixelmacro/MainActivity.java app/src/main/java/com/example/pixelmacro/OverlayService.java app/src/main/java/com/example/pixelmacro/ClickerService.java
-          
-          $BUILD_TOOLS/d8 --output . --lib $PLATFORM/android.jar obj/com/example/pixelmacro/*.class
-          
-          cd obj && zip -r ../classes.jar com/ && cd ..
-          $BUILD_TOOLS/aapt2 link -o app.unaligned.apk -I $PLATFORM/android.jar --manifest app/src/main/AndroidManifest.xml compiled_res.zip
-          
-          zip -j app.unaligned.apk classes.dex
-          
-          $BUILD_TOOLS/zipalign -v 4 app.unaligned.apk app.aligned.apk
-          
-          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          
-          $BUILD_TOOLS/apksigner sign --ks debug.keystore --ks-pass pass:android --out app-debug.apk app.aligned.apk
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: PixelMacro-APK
-          path: app-debug.apk
+                          sta
