@@ -121,8 +121,7 @@ jobs:
               }
           }
           EOF
-
-      - name: Create OverlayService
+                - name: Create OverlayService
         run: |
           cat <<'EOF' > app/src/main/java/com/example/pixelmacro/OverlayService.java
           package com.example.pixelmacro;
@@ -442,9 +441,11 @@ jobs:
                   if (clickView != null && windowManager != null) windowManager.removeView(clickView);
                   if (virtualDisplay != null) virtualDisplay.release();
                   if (imageReader != null) imageReader.close();
-                    EOF
-
-      - name: Create MainActivity
+                  if (mediaProjection != null) mediaProjection.stop();
+              }
+          }
+          EOF
+                - name: Create MainActivity
         run: |
           cat <<'EOF' > app/src/main/java/com/example/pixelmacro/MainActivity.java
           package com.example.pixelmacro;
