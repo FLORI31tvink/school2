@@ -58,7 +58,7 @@ jobs:
 
                   <service
                       android:name=".ClickerService"
-                      android:permission="android:permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
                       android:exported="true">
                       <intent-filter>
                           <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -153,6 +153,12 @@ jobs:
           import android.view.MotionEvent;
           import android.view.View;
           import android.view.WindowManager;
+          import android.widget.ImageView;
+
+          import java.nio.ByteBuffer;
+
+          public class OverlayService extends Service {
+              private WindowManager windowManager;
               private ImageView detectView, clickView;
               private WindowManager.LayoutParams paramsDetect, paramsClick;
 
@@ -604,7 +610,4 @@ jobs:
         with:
           name: PixelMacro-v3-APK
           path: app-debug.apk
-          
                   
-                  
-          
