@@ -194,7 +194,7 @@ jobs:
                       Image image = reader.acquireLatestImage();
                       if (image != null) {
                           if (isArmed) {
-                              // Получаем цвет пикселя в центре оверлея
+                              // Получаем координаты центра оверлея на экране
                               int centerX = params.x + floatingView.getWidth() / 2;
                               int centerY = params.y + floatingView.getHeight() / 2;
                               
@@ -206,7 +206,8 @@ jobs:
                               Bitmap bitmap = Bitmap.createBitmap(screenWidth + rowPadding / pixelStride, screenHeight, Bitmap.Config.ARGB_8888);
                               bitmap.copyPixelsFromBuffer(buffer);
                               
-                              if (centerX >= 0 && centerX < bitmap.getWidth() && centerY >= 0 && centerY < bitmap.getHeight()) {
+                              // Проверяем, что координаты в пределах экрана
+                              if (centerX >= 0 && centerX < screenWidth && centerY >= 0 && centerY < screenHeight) {
                                   int currentColor = bitmap.getPixel(centerX, centerY);
                                   if (initialColor == -1) {
                                       initialColor = currentColor;
@@ -229,13 +230,13 @@ jobs:
                   windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
                   
                   final TextView button = new TextView(this);
-                  button.setText("ПРИЦЕЛ");
-                  button.setTextColor(Color.WHITE);
-                  button.setBackgroundColor(Color.parseColor("#80FF0000")); // Полупрозрачный красный
-                  button.setPadding(30, 30, 30, 30);
+                  button.setText(""); // Убираем текст, чтобы не мешал
+                  button.setBackgroundColor(Color.parseColor("#40FF0000")); // Полупрозрачный красный
+                  button.setPadding(0, 0, 0, 0);
 
+                  // УМЕНЬШАЕМ РАЗМЕР ДО 60x60 ПИКСЕЛЕЙ
                   params = new WindowManager.LayoutParams(
-                          150, 150, // Фиксированный размер
+                          60, 60, 
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                           WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                           PixelFormat.TRANSLUCENT);
@@ -273,12 +274,10 @@ jobs:
                                   if (!isDragging) {
                                       isArmed = !isArmed;
                                       if (isArmed) {
-                                          button.setText("АКТИВ");
-                                          button.setBackgroundColor(Color.parseColor("#8000FF00")); // Зеленый
+                                          button.setBackgroundColor(Color.parseColor("#4000FF00")); // Зеленый
                                           initialColor = -1; // Сброс при активации
                                       } else {
-                                          button.setText("ПРИЦЕЛ");
-                                          button.setBackgroundColor(Color.parseColor("#80FF0000")); // Красный
+                                          button.setBackgroundColor(Color.parseColor("#40FF0000")); // Красный
                                       }
                                   }
                                   return true;
@@ -335,7 +334,7 @@ jobs:
                   layout.setPadding(50, 50, 50, 50);
 
                   TextView info = new TextView(this);
-                  info.setText("1. Разреши оверлей\n2. Разреши спец. возможности\n3. Запусти (выбери 'Начать сейчас')\n4. Настрой прицел и активируй");
+                  info.setText("1. Разреши оверлей\n2. Разреши спец. возможности\n3. Запусти\n4. Настрой маленький прицел (60x60) и тапни для активации");
                   info.setTextSize(16);
                   layout.addView(info);
 
