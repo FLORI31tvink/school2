@@ -1,8 +1,9 @@
-name: Build Pixel Macro v3
+name: MOUSELOCK APK
 
 on:
-  push:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 jobs:
   build:
@@ -11,603 +12,240 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: temurin
+          java-version: "17"
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-34 build-tools;34.0.0'
 
-      - name: Create manifest and resources
+      - name: Install Android tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Create minimal Android project
+        shell: bash
         run: |
-          mkdir -p app/src/main/java/com/example/pixelmacro
-          mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/xml
-
-          cat <<'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
+          set -euo pipefail
+          mkdir -p app/src/main/java/com/mouselock/app build/classes build/dex
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-              package="com.example.pixelmacro">
-
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
-
+          package="com.mouselock.app">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
-                  android:allowBackup="true"
-                  android:label="Pixel Macro v3"
+                  android:allowBackup="false"
+                  android:label="MOUSELOCK"
                   android:theme="@android:style/Theme.Material.NoActionBar">
-
                   <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
+                      android:name="com.mouselock.app.MainActivity"
+                      android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+                      android:exported="true"
+                      android:screenOrientation="landscape">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
-
-                  <service
-                      android:name=".OverlayService"
-                      android:foregroundServiceType="mediaProjection"
-                      android:exported="false" />
-
-                  <service
-                      android:name=".ClickerService"
-                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.accessibilityservice.AccessibilityService" />
-                      </intent-filter>
-                      <meta-data
-                          android:name="android.accessibilityservice"
-                          android:resource="@xml/accessibility_service_config" />
-                  </service>
-
               </application>
           </manifest>
           EOF
 
-          cat <<'EOF' > app/src/main/res/xml/accessibility_service_config.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:accessibilityEventTypes="typeAllMask"
-              android:accessibilityFeedbackType="feedbackGeneric"
-              android:accessibilityFlags="flagDefault"
-              android:canPerformGestures="true"
-              android:description="@string/accessibility_desc" />
-          EOF
-
-          cat <<'EOF' > app/src/main/res/values/strings.xml
-          <resources>
-              <string name="app_name">Pixel Macro v3</string>
-              <string name="accessibility_desc">Служба для эмуляции кликов по заданным координатам.</string>
-          </resources>
-          EOF
-
-          cat <<'EOF' > app/src/main/java/com/example/pixelmacro/ClickerService.java
-          package com.example.pixelmacro;
-
-          import android.accessibilityservice.AccessibilityService;
-          import android.accessibilityservice.GestureDescription;
-          import android.graphics.Path;
-          import android.view.accessibility.AccessibilityEvent;
-
-          public class ClickerService extends AccessibilityService {
-              public static ClickerService instance;
-
-              @Override
-              protected void onServiceConnected() {
-                  super.onServiceConnected();
-                  instance = this;
-              }
-
-              @Override
-              public void onAccessibilityEvent(AccessibilityEvent event) {}
-
-              @Override
-              public void onInterrupt() {}
-
-              public void click(float x, float y) {
-                  Path path = new Path();
-                  path.moveTo(x, y);
-                  GestureDescription.Builder builder = new GestureDescription.Builder();
-                  builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 45));
-                  dispatchGesture(builder.build(), null, null);
-              }
-          }
-          EOF
-
-      - name: Create OverlayService
-        run: |
-          cat <<'EOF' > app/src/main/java/com/example/pixelmacro/OverlayService.java
-          package com.example.pixelmacro;
-
-          import android.app.Notification;
-          import android.app.NotificationChannel;
-          import android.app.NotificationManager;
-          import android.app.Service;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.graphics.Bitmap;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.PixelFormat;
-          import android.hardware.display.DisplayManager;
-          import android.hardware.display.VirtualDisplay;
-          import android.media.Image;
-          import android.media.ImageReader;
-          import android.media.projection.MediaProjection;
-          import android.media.projection.MediaProjectionManager;
-          import android.os.Build;
-          import android.os.Handler;
-          import android.os.IBinder;
-          import android.os.Looper;
-          import android.util.DisplayMetrics;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.WindowManager;
-          import android.widget.ImageView;
-
-          import java.nio.ByteBuffer;
-
-          public class OverlayService extends Service {
-              private WindowManager windowManager;
-              private ImageView detectView, clickView;
-              private WindowManager.LayoutParams paramsDetect, paramsClick;
-
-              private MediaProjection mediaProjection;
-              private ImageReader imageReader;
-              private VirtualDisplay virtualDisplay;
-              private final Handler handler = new Handler(Looper.getMainLooper());
-
-              private int screenWidth, screenHeight;
-              private int lastColor = 0;
-              private boolean hasBaseline = false;
-              private boolean isArmed = false;
-              private long lastClickTime = 0;
-
-              private final int handleSize = 48;
-              private final int sampleSize = 2;
-              private final long clickCooldownMs = 250;
-
-              @Override
-              public IBinder onBind(Intent intent) {
-                  return null;
-              }
-
-              @Override
-              public int onStartCommand(Intent intent, int flags, int startId) {
-                  ensureScreenMetrics();
-                  createNotificationChannel();
-                  Notification notification = new Notification.Builder(this, "pixel_macro_v3")
-                          .setContentTitle("Pixel Macro v3")
-                          .setContentText("Тап по детектору: вкл/выкл слежку")
-                          .setSmallIcon(android.R.drawable.ic_menu_compass)
-                          .build();
-                  startForeground(1, notification);
-
-                  if (detectView == null && clickView == null) {
-                      setupOverlays();
-                  }
-
-                  if (intent != null) {
-                      int resultCode = intent.getIntExtra("resultCode", -1);
-                      Intent data = intent.getParcelableExtra("data");
-                      if (resultCode != -1 && data != null) {
-                          startProjection(resultCode, data);
-                      }
-                  }
-
-                  return START_STICKY;
-              }
-
-              private void ensureScreenMetrics() {
-                  DisplayMetrics metrics = getResources().getDisplayMetrics();
-                  screenWidth = metrics.widthPixels;
-                  screenHeight = metrics.heightPixels;
-              }
-
-              private void startProjection(int resultCode, Intent data) {
-                  ensureScreenMetrics();
-                  MediaProjectionManager mgr = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-                  mediaProjection = mgr.getMediaProjection(resultCode, data);
-
-                  DisplayMetrics metrics = getResources().getDisplayMetrics();
-                  screenWidth = metrics.widthPixels;
-                  screenHeight = metrics.heightPixels;
-                  int density = metrics.densityDpi;
-
-                  imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2);
-                  virtualDisplay = mediaProjection.createVirtualDisplay(
-                          "PixelMacroV3",
-                          screenWidth,
-                          screenHeight,
-                          density,
-                          DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                          imageReader.getSurface(),
-                          null,
-                          null
-                  );
-
-                  imageReader.setOnImageAvailableListener(reader -> {
-                      Image image = reader.acquireLatestImage();
-                      if (image == null) return;
-
-                      try {
-                          if (!isArmed) return;
-
-                          int centerX = paramsDetect.x + handleSize / 2;
-                          int centerY = paramsDetect.y + handleSize / 2;
-
-                          if (centerX < 0 || centerX >= screenWidth || centerY < 0 || centerY >= screenHeight) {
-                              return;
-                          }
-
-                          Image.Plane plane = image.getPlanes()[0];
-                          ByteBuffer buffer = plane.getBuffer();
-                          int pixelStride = plane.getPixelStride();
-                          int rowStride = plane.getRowStride();
-
-                          int currentColor = sampleColor(buffer, pixelStride, rowStride, centerX, centerY, sampleSize);
-
-                          if (!hasBaseline) {
-                              lastColor = currentColor;
-                              hasBaseline = true;
-                          } else if (currentColor != lastColor) {
-                              lastColor = currentColor;
-                              long now = System.currentTimeMillis();
-                              if (now - lastClickTime >= clickCooldownMs && ClickerService.instance != null) {
-                                  lastClickTime = now;
-                                  float clickX = paramsClick.x + handleSize / 2f;
-                                  float clickY = paramsClick.y + handleSize / 2f;
-                                  ClickerService.instance.click(clickX, clickY);
-                              }
-                          }
-                      } finally {
-                          image.close();
-                      }
-                  }, handler);
-              }
-
-              private int sampleColor(ByteBuffer buffer, int pixelStride, int rowStride, int cx, int cy, int size) {
-                  int startX = Math.max(0, Math.min(screenWidth - size, cx - size / 2));
-                  int startY = Math.max(0, Math.min(screenHeight - size, cy - size / 2));
-
-                  long sumA = 0, sumR = 0, sumG = 0, sumB = 0;
-                  int count = 0;
-
-                  for (int y = startY; y < startY + size; y++) {
-                      for (int x = startX; x < startX + size; x++) {
-                          int offset = y * rowStride + x * pixelStride;
-                          if (offset + 3 < buffer.capacity()) {
-                              int r = buffer.get(offset) & 0xFF;
-                              int g = buffer.get(offset + 1) & 0xFF;
-                              int b = buffer.get(offset + 2) & 0xFF;
-                              int a = buffer.get(offset + 3) & 0xFF;
-                              sumA += a;
-                              sumR += r;
-                              sumG += g;
-                              sumB += b;
-                              count++;
-                          }
-                      }
-                  }
-
-                  if (count == 0) return 0;
-                  int a = (int) (sumA / count);
-                  int r = (int) (sumR / count);
-                  int g = (int) (sumG / count);
-                  int b = (int) (sumB / count);
-                  return Color.argb(a, r, g, b);
-              }
-
-              private void setupOverlays() {
-                  ensureScreenMetrics();
-                  windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-
-                  detectView = new ImageView(this);
-                  updateDetectDrawable();
-
-                  paramsDetect = new WindowManager.LayoutParams(
-                          handleSize,
-                          handleSize,
-                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                          PixelFormat.TRANSLUCENT
-                  );
-                  paramsDetect.gravity = Gravity.TOP | Gravity.START;
-                  paramsDetect.x = 300;
-                  paramsDetect.y = 400;
-                  windowManager.addView(detectView, paramsDetect);
-
-                  clickView = new ImageView(this);
-                  clickView.setImageBitmap(createCrosshairBitmap(Color.CYAN));
-
-                  paramsClick = new WindowManager.LayoutParams(
-                          handleSize,
-                          handleSize,
-                          WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                          PixelFormat.TRANSLUCENT
-                  );
-                  paramsClick.gravity = Gravity.TOP | Gravity.START;
-                  paramsClick.x = 650;
-                  paramsClick.y = 400;
-                  windowManager.addView(clickView, paramsClick);
-
-                  detectView.setOnTouchListener(new View.OnTouchListener() {
-                      private int startX, startY;
-                      private float downRawX, downRawY;
-                      private boolean moved;
-
-                      @Override
-                      public boolean onTouch(View v, MotionEvent event) {
-                          switch (event.getAction()) {
-                              case MotionEvent.ACTION_DOWN:
-                                  startX = paramsDetect.x;
-                                  startY = paramsDetect.y;
-                                  downRawX = event.getRawX();
-                                  downRawY = event.getRawY();
-                                  moved = false;
-                                  return true;
-                              case MotionEvent.ACTION_MOVE:
-                                  int dx = Math.round(event.getRawX() - downRawX);
-                                  int dy = Math.round(event.getRawY() - downRawY);
-                                  if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
-                                      moved = true;
-                                  }
-                                  if (moved) {
-                                      int maxX = Math.max(0, screenWidth - handleSize);
-                                      int maxY = Math.max(0, screenHeight - handleSize);
-                                      paramsDetect.x = Math.max(0, Math.min(maxX, startX + dx));
-                                      paramsDetect.y = Math.max(0, Math.min(maxY, startY + dy));
-                                      windowManager.updateViewLayout(detectView, paramsDetect);
-                                      hasBaseline = false;
-                                  }
-                                  return true;
-                              case MotionEvent.ACTION_UP:
-                                  if (!moved) {
-                                      isArmed = !isArmed;
-                                      hasBaseline = false;
-                                      updateDetectDrawable();
-                                  }
-                                  return true;
-                          }
-                          return false;
-                      }
-                  });
-
-                  clickView.setOnTouchListener(new View.OnTouchListener() {
-                      private int startX, startY;
-                      private float downRawX, downRawY;
-
-                      @Override
-                      public boolean onTouch(View v, MotionEvent event) {
-                          switch (event.getAction()) {
-                              case MotionEvent.ACTION_DOWN:
-                                  startX = paramsClick.x;
-                                  startY = paramsClick.y;
-                                  downRawX = event.getRawX();
-                                  downRawY = event.getRawY();
-                                  return true;
-                              case MotionEvent.ACTION_MOVE:
-                                  int dx = Math.round(event.getRawX() - downRawX);
-                                  int dy = Math.round(event.getRawY() - downRawY);
-                                  int maxX = Math.max(0, screenWidth - handleSize);
-                                  int maxY = Math.max(0, screenHeight - handleSize);
-                                  paramsClick.x = Math.max(0, Math.min(maxX, startX + dx));
-                                  paramsClick.y = Math.max(0, Math.min(maxY, startY + dy));
-                                  windowManager.updateViewLayout(clickView, paramsClick);
-                                  return true;
-                          }
-                          return false;
-                      }
-                  });
-              }
-
-              private void updateDetectDrawable() {
-                  int color = isArmed ? Color.GREEN : Color.RED;
-                  detectView.setImageBitmap(createCrosshairBitmap(color));
-              }
-
-              private Bitmap createCrosshairBitmap(int color) {
-                  Bitmap bmp = Bitmap.createBitmap(handleSize, handleSize, Bitmap.Config.ARGB_8888);
-                  Canvas canvas = new Canvas(bmp);
-
-                  Paint boxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                  boxPaint.setStyle(Paint.Style.STROKE);
-                  boxPaint.setStrokeWidth(2f);
-                  boxPaint.setColor(color);
-                  canvas.drawRect(1, 1, handleSize - 1, handleSize - 1, boxPaint);
-
-                  Paint crossPaint = new Paint();
-                  crossPaint.setStrokeWidth(1.5f);
-                  crossPaint.setColor(color);
-                  int mid = handleSize / 2;
-                  canvas.drawLine(0, mid, handleSize, mid, crossPaint);
-                  canvas.drawLine(mid, 0, mid, handleSize, crossPaint);
-
-                  return bmp;
-              }
-
-              private void createNotificationChannel() {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      NotificationChannel channel = new NotificationChannel(
-                              "pixel_macro_v3",
-                              "Pixel Macro v3",
-                              NotificationManager.IMPORTANCE_LOW
-                      );
-                      NotificationManager manager = getSystemService(NotificationManager.class);
-                      if (manager != null) {
-                          manager.createNotificationChannel(channel);
-                      }
-                  }
-              }
-
-              @Override
-              public void onDestroy() {
-                  super.onDestroy();
-                  if (detectView != null && windowManager != null) windowManager.removeView(detectView);
-                  if (clickView != null && windowManager != null) windowManager.removeView(clickView);
-                  if (virtualDisplay != null) virtualDisplay.release();
-                  if (imageReader != null) imageReader.close();
-                  if (mediaProjection != null) mediaProjection.stop();
-              }
-          }
-          EOF
-
-      - name: Create MainActivity
-        run: |
-          cat <<'EOF' > app/src/main/java/com/example/pixelmacro/MainActivity.java
-          package com.example.pixelmacro;
+          cat > app/src/main/java/com/mouselock/app/MainActivity.java <<'EOF'
+          package com.mouselock.app;
 
           import android.app.Activity;
-          import android.content.Intent;
-          import android.media.projection.MediaProjectionManager;
-          import android.net.Uri;
-          import android.os.Build;
+          import android.content.Context;
+          import android.net.ConnectivityManager;
+          import android.net.Network;
+          import android.net.NetworkCapabilities;
           import android.os.Bundle;
-          import android.provider.Settings;
+          import android.view.InputDevice;
+          import android.view.KeyEvent;
+          import android.view.MotionEvent;
+          import android.view.View;
           import android.widget.Button;
           import android.widget.LinearLayout;
           import android.widget.TextView;
 
           public class MainActivity extends Activity {
-              private MediaProjectionManager projectionManager;
-              private static final int REQUEST_CAPTURE = 1001;
+              private TextView networkLabel;
+              private TextView inputLabel;
+              private InputSurface inputSurface;
 
               @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  projectionManager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
-
-                  LinearLayout layout = new LinearLayout(this);
-                  layout.setOrientation(LinearLayout.VERTICAL);
-                  layout.setPadding(48, 48, 48, 48);
-
-                  TextView info = new TextView(this);
-                  info.setText(
-                          "1. Разреши отображение поверх других окон\n" +
-                          "2. Включи Pixel Macro v3 в Спец. возможностях\n" +
-                          "3. Нажми 'Запустить захват экрана'\n\n" +
-                          "• Красный/зелёный крестик — зона слежения (2x2 px). Тап = вкл/выкл\n" +
-                          "• Голубой крестик — куда кликать при изменении цвета"
+              public void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  getWindow().getDecorView().setSystemUiVisibility(
+                      View.SYSTEM_UI_FLAG_FULLSCREEN
+                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                      | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                   );
-                  info.setTextSize(15);
-                  layout.addView(info);
 
-                  Button btnOverlay = new Button(this);
-                  btnOverlay.setText("1. Разрешить оверлей");
-                  btnOverlay.setOnClickListener(v -> {
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                          Intent intent = new Intent(
-                                  Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                  Uri.parse("package:" + getPackageName())
-                          );
-                          startActivity(intent);
-                      }
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(24, 20, 24, 20);
+                  root.setBackgroundColor(0xFF111722);
+
+                  TextView title = label("MOUSELOCK", 28);
+                  networkLabel = label("Проверка мобильной сети…", 15);
+                  inputLabel = label("Подключи USB-мышь и клавиатуру", 15);
+
+                  Button capture = new Button(this);
+                  capture.setText("Захватить мышь");
+                  capture.setOnClickListener(v -> {
+                      inputSurface.requestFocus();
+                      inputSurface.post(inputSurface::requestPointerCapture);
                   });
-                  layout.addView(btnOverlay);
 
-                  Button btnAccessibility = new Button(this);
-                  btnAccessibility.setText("2. Спец. возможности");
-                  btnAccessibility.setOnClickListener(v -> {
-                      Intent intent = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                      startActivity(intent);
-                  });
-                  layout.addView(btnAccessibility);
+                  Button release = new Button(this);
+                  release.setText("Освободить мышь");
+                  release.setOnClickListener(v -> inputSurface.releasePointerCapture());
 
-                  Button btnStart = new Button(this);
-                  btnStart.setText("3. Запустить захват экрана");
-                  btnStart.setOnClickListener(v -> {
-                      Intent captureIntent = projectionManager.createScreenCaptureIntent();
-                      startActivityForResult(captureIntent, REQUEST_CAPTURE);
-                  });
-                  layout.addView(btnStart);
+                  inputSurface = new InputSurface(this);
+                  root.addView(title);
+                  root.addView(networkLabel);
+                  root.addView(capture);
+                  root.addView(release);
+                  root.addView(inputLabel);
+                  root.addView(inputSurface, new LinearLayout.LayoutParams(
+                      LinearLayout.LayoutParams.MATCH_PARENT, 0, 1
+                  ));
+                  setContentView(root);
+                  inputSurface.setFocusableInTouchMode(true);
+                  inputSurface.requestFocus();
+                  refreshNetwork();
+              }
 
-                  setContentView(layout);
+              private TextView label(String text, float size) {
+                  TextView view = new TextView(this);
+                  view.setText(text);
+                  view.setTextSize(size);
+                  view.setTextColor(0xFFFFFFFF);
+                  view.setPadding(0, 10, 0, 10);
+                  return view;
+              }
+
+              private void showInput(String text) {
+                  runOnUiThread(() -> inputLabel.setText(text));
+              }
+
+              private void refreshNetwork() {
+                  ConnectivityManager cm =
+                      (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                  Network active = cm.getActiveNetwork();
+                  NetworkCapabilities caps = active == null ? null : cm.getNetworkCapabilities(active);
+                  boolean online = caps != null &&
+                      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+                  boolean mobile = online &&
+                      caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+                  networkLabel.setText(!online ? "Интернет: нет подключения" :
+                      mobile ? "Интернет: мобильная сеть" : "Интернет: подключён, не cellular");
               }
 
               @Override
-              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-                  if (requestCode == REQUEST_CAPTURE && resultCode == RESULT_OK && data != null) {
-                      Intent serviceIntent = new Intent(this, OverlayService.class);
-                      serviceIntent.putExtra("resultCode", resultCode);
-                      serviceIntent.putExtra("data", data);
-                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                          startForegroundService(serviceIntent);
-                      } else {
-                          startService(serviceIntent);
-                      }
-                      finish();
+              protected void onResume() {
+                  super.onResume();
+                  refreshNetwork();
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (inputSurface != null && inputSurface.hasPointerCapture()) {
+                      inputSurface.releasePointerCapture();
                   } else {
-                      super.onActivityResult(requestCode, resultCode, data);
+                      super.onBackPressed();
+                  }
+              }
+
+              private class InputSurface extends View {
+                  InputSurface(Context context) {
+                      super(context);
+                      setFocusable(true);
+                      setFocusableInTouchMode(true);
+                      setBackgroundColor(0xFF202B3A);
+                  }
+
+                  @Override
+                  public boolean onKeyDown(int code, KeyEvent event) {
+                      showInput("Клавиша нажата: " + KeyEvent.keyCodeToString(code));
+                      return true;
+                  }
+
+                  @Override
+                  public boolean onKeyUp(int code, KeyEvent event) {
+                      showInput("Клавиша отпущена: " + KeyEvent.keyCodeToString(code));
+                      return true;
+                  }
+
+                  @Override
+                  public boolean onGenericMotionEvent(MotionEvent event) {
+                      if ((event.getSource() & InputDevice.SOURCE_MOUSE) != 0) {
+                          showInput("Мышь X:" + (int) event.getX() +
+                              " Y:" + (int) event.getY() +
+                              " buttons:" + event.getButtonState());
+                          return true;
+                      }
+                      return super.onGenericMotionEvent(event);
+                  }
+
+                  @Override
+                  public boolean onCapturedPointerEvent(MotionEvent event) {
+                      float dx = event.getAxisValue(MotionEvent.AXIS_RELATIVE_X);
+                      float dy = event.getAxisValue(MotionEvent.AXIS_RELATIVE_Y);
+                      showInput("Mouse delta X:" + (int) dx + " Y:" + (int) dy);
+                      return true;
+                  }
+
+                  @Override
+                  public void onPointerCaptureChange(boolean captured) {
+                      showInput(captured ? "Мышь захвачена" : "Мышь освобождена");
                   }
               }
           }
           EOF
 
-      - name: Build APK
+      - name: Compile and package APK
+        shell: bash
         run: |
-          set -e
-          BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
-          PLATFORM=$ANDROID_HOME/platforms/android-34
-
-          mkdir -p gen obj
-
-          $BUILD_TOOLS/aapt2 compile --dir app/src/main/res -o compiled_res.zip
-          $BUILD_TOOLS/aapt2 link \
-            -o app.unsigned.apk \
-            -I "$PLATFORM/android.jar" \
+          set -euo pipefail
+          SDK="$ANDROID_HOME"
+          BT="$SDK/build-tools/35.0.0"
+          PLATFORM="$SDK/platforms/android-35/android.jar"
+          mkdir -p build/dex build/classes
+          "$BT/aapt2" link \
             --manifest app/src/main/AndroidManifest.xml \
-            --java gen \
-            compiled_res.zip
-
-          javac -d obj \
-            -cp "$PLATFORM/android.jar" \
-            $(find gen app/src/main/java -name "*.java")
-
-          $BUILD_TOOLS/d8 \
-            --output . \
-            --lib "$PLATFORM/android.jar" \
-            $(find obj -name "*.class")
-
-          $BUILD_TOOLS/aapt2 link \
-            -o app.unaligned.apk \
-            -I "$PLATFORM/android.jar" \
-            --manifest app/src/main/AndroidManifest.xml \
-            compiled_res.zip
-
-          zip -j app.unaligned.apk classes.dex
-
-          $BUILD_TOOLS/zipalign -v -f 4 app.unaligned.apk app.aligned.apk
-
+            -I "$PLATFORM" \
+            --min-sdk-version 29 \
+            --target-sdk-version 35 \
+            --version-code 1 \
+            --version-name 0.1 \
+            -o build/mouselock-unsigned.apk
+          javac -source 8 -target 8 \
+            -classpath "$PLATFORM" \
+            -d build/classes \
+            app/src/main/java/com/mouselock/app/MainActivity.java
+          "$BT/d8" --min-api 29 --lib "$PLATFORM" \
+            --output build/dex build/classes
+          cd build
+          zip -j mouselock-unsigned.apk dex/classes.dex
+          "$BT/zipalign" -f 4 mouselock-unsigned.apk mouselock-aligned.apk
           keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
+            -keystore mouselock-debug.keystore \
+            -storepass android -keypass android \
             -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
-          $BUILD_TOOLS/apksigner sign \
-            --ks debug.keystore \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          "$BT/apksigner" sign \
+            --ks mouselock-debug.keystore \
             --ks-pass pass:android \
-            --out app-debug.apk \
-            app.aligned.apk
+            --key-pass pass:android \
+            --out MOUSELOCK-debug.apk mouselock-aligned.apk
+          "$BT/apksigner" verify MOUSELOCK-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PixelMacro-v3-APK
-          path: app-debug.apk
-                  
+          name: MOUSELOCK-debug
+          path: build/MOUSELOCK-debug.apk
