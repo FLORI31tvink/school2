@@ -21,7 +21,8 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-34 build-tools;34.0.0'
-                - name: Create manifest and resources
+
+      - name: Create manifest and resources
         run: |
           mkdir -p app/src/main/java/com/example/pixelmacro
           mkdir -p app/src/main/res/values
@@ -120,7 +121,8 @@ jobs:
               }
           }
           EOF
-                - name: Create OverlayService
+
+      - name: Create OverlayService
         run: |
           cat <<'EOF' > app/src/main/java/com/example/pixelmacro/OverlayService.java
           package com.example.pixelmacro;
@@ -440,11 +442,9 @@ jobs:
                   if (clickView != null && windowManager != null) windowManager.removeView(clickView);
                   if (virtualDisplay != null) virtualDisplay.release();
                   if (imageReader != null) imageReader.close();
-                  if (mediaProjection != null) mediaProjection.stop();
-              }
-          }
-          EOF
-                - name: Create MainActivity
+                    EOF
+
+      - name: Create MainActivity
         run: |
           cat <<'EOF' > app/src/main/java/com/example/pixelmacro/MainActivity.java
           package com.example.pixelmacro;
@@ -534,7 +534,8 @@ jobs:
               }
           }
           EOF
-                - name: Build APK
+
+      - name: Build APK
         run: |
           set -e
           BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
