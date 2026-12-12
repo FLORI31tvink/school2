@@ -153,12 +153,6 @@ jobs:
           import android.view.MotionEvent;
           import android.view.View;
           import android.view.WindowManager;
-          import android.widget.ImageView;
-
-          import java.nio.ByteBuffer;
-
-          public class OverlayService extends Service {
-              private WindowManager windowManager;
               private ImageView detectView, clickView;
               private WindowManager.LayoutParams paramsDetect, paramsClick;
 
@@ -173,7 +167,7 @@ jobs:
               private boolean isArmed = false;
               private long lastClickTime = 0;
 
-              private final int handleSize = 36;
+              private final int handleSize = 48;
               private final int sampleSize = 2;
               private final long clickCooldownMs = 250;
 
@@ -184,6 +178,7 @@ jobs:
 
               @Override
               public int onStartCommand(Intent intent, int flags, int startId) {
+                  ensureScreenMetrics();
                   createNotificationChannel();
                   Notification notification = new Notification.Builder(this, "pixel_macro_v3")
                           .setContentTitle("Pixel Macro v3")
@@ -191,6 +186,10 @@ jobs:
                           .setSmallIcon(android.R.drawable.ic_menu_compass)
                           .build();
                   startForeground(1, notification);
+
+                  if (detectView == null && clickView == null) {
+                      setupOverlays();
+                  }
 
                   if (intent != null) {
                       int resultCode = intent.getIntExtra("resultCode", -1);
@@ -200,11 +199,17 @@ jobs:
                       }
                   }
 
-                  setupOverlays();
                   return START_STICKY;
               }
 
+              private void ensureScreenMetrics() {
+                  DisplayMetrics metrics = getResources().getDisplayMetrics();
+                  screenWidth = metrics.widthPixels;
+                  screenHeight = metrics.heightPixels;
+              }
+
               private void startProjection(int resultCode, Intent data) {
+                  ensureScreenMetrics();
                   MediaProjectionManager mgr = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
                   mediaProjection = mgr.getMediaProjection(resultCode, data);
 
@@ -298,6 +303,7 @@ jobs:
               }
 
               private void setupOverlays() {
+                  ensureScreenMetrics();
                   windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
 
                   detectView = new ImageView(this);
@@ -348,12 +354,14 @@ jobs:
                               case MotionEvent.ACTION_MOVE:
                                   int dx = Math.round(event.getRawX() - downRawX);
                                   int dy = Math.round(event.getRawY() - downRawY);
-                                  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+                                  if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
                                       moved = true;
                                   }
                                   if (moved) {
-                                      paramsDetect.x = Math.max(0, Math.min(screenWidth - handleSize, startX + dx));
-                                      paramsDetect.y = Math.max(0, Math.min(screenHeight - handleSize, startY + dy));
+                                      int maxX = Math.max(0, screenWidth - handleSize);
+                                      int maxY = Math.max(0, screenHeight - handleSize);
+                                      paramsDetect.x = Math.max(0, Math.min(maxX, startX + dx));
+                                      paramsDetect.y = Math.max(0, Math.min(maxY, startY + dy));
                                       windowManager.updateViewLayout(detectView, paramsDetect);
                                       hasBaseline = false;
                                   }
@@ -386,8 +394,10 @@ jobs:
                               case MotionEvent.ACTION_MOVE:
                                   int dx = Math.round(event.getRawX() - downRawX);
                                   int dy = Math.round(event.getRawY() - downRawY);
-                                  paramsClick.x = Math.max(0, Math.min(screenWidth - handleSize, startX + dx));
-                                  paramsClick.y = Math.max(0, Math.min(screenHeight - handleSize, startY + dy));
+                                  int maxX = Math.max(0, screenWidth - handleSize);
+                                  int maxY = Math.max(0, screenHeight - handleSize);
+                                  paramsClick.x = Math.max(0, Math.min(maxX, startX + dx));
+                                  paramsClick.y = Math.max(0, Math.min(maxY, startY + dy));
                                   windowManager.updateViewLayout(clickView, paramsClick);
                                   return true;
                           }
@@ -596,5 +606,5 @@ jobs:
           path: app-debug.apk
           
                   
-                
                   
+          
