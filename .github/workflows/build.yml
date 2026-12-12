@@ -58,7 +58,7 @@ jobs:
 
                   <service
                       android:name=".ClickerService"
-                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:permission="android:permission.BIND_ACCESSIBILITY_SERVICE"
                       android:exported="true">
                       <intent-filter>
                           <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -121,7 +121,8 @@ jobs:
               }
           }
           EOF
-                - name: Create OverlayService
+
+      - name: Create OverlayService
         run: |
           cat <<'EOF' > app/src/main/java/com/example/pixelmacro/OverlayService.java
           package com.example.pixelmacro;
@@ -445,7 +446,8 @@ jobs:
               }
           }
           EOF
-                - name: Create MainActivity
+
+      - name: Create MainActivity
         run: |
           cat <<'EOF' > app/src/main/java/com/example/pixelmacro/MainActivity.java
           package com.example.pixelmacro;
@@ -593,3 +595,6 @@ jobs:
           name: PixelMacro-v3-APK
           path: app-debug.apk
           
+                  
+                
+                  
